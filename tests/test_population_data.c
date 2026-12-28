@@ -1,0 +1,58 @@
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+#include "population_data.h"
+#include "fur_tables.h"
+
+int main(void)
+{
+    cotw_population_reserve_runtime reserve;
+    cotw_animal_population_runtime population;
+    cotw_animal_group_runtime group;
+    cotw_animal_runtime animals[3];
+    const char *variant = 0;
+    uint32_t weight = 0, total = 0;
+    uint32_t old_rare_seed = 2403515380u;
+
+    memset(&reserve, 0, sizeof(reserve));
+    memset(&population, 0, sizeof(population));
+    memset(&group, 0, sizeof(group));
+    memset(animals, 0, sizeof(animals));
+
+    population.name_hash_id = 0xD15DFA04u;
+    population.groups.begin = &group;
+    population.groups.end = (uint8_t *)&group + sizeof(group);
+    population.groups.capacity = population.groups.end;
+
+    group.animals.begin = animals;
+    group.animals.end = (uint8_t *)animals + sizeof(animals);
+    group.animals.capacity = group.animals.end;
+
+    animals[0].gender = 1;
+    animals[0].visual_variation_seed = 1u;
+    animals[0].id = 101u;
+
+    animals[1].gender = 2;
+    animals[1].visual_variation_seed = old_rare_seed;
+    animals[1].id = 102u;
+
+    animals[2].gender = 3;
+    animals[2].visual_variation_seed = 123u;
+    animals[2].id = 103u;
+
+    reserve.populations.begin = &population;
+    reserve.populations.end = (uint8_t *)&population + sizeof(population);
+    reserve.populations.capacity = reserve.populations.end;
+
+    assert(cotw_population_apply_rare_fur(&reserve) == 1u);
+    assert(animals[0].visual_variation_seed != 1u);
+    assert(cotw_fur_draw(0xD15DFA04u, 1, animals[0].visual_variation_seed,
+                         &variant, &weight, &total));
+    assert((uint64_t)weight * 100u <= total);
+    assert(animals[1].visual_variation_seed == old_rare_seed);
+    assert(animals[2].visual_variation_seed == 123u);
+
+    reserve.populations.end = (void *)((uintptr_t)reserve.populations.begin - 1u);
+    assert(cotw_population_apply_rare_fur(&reserve) == 0u);
+    return 0;
+}
