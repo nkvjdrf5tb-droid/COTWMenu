@@ -21,7 +21,6 @@
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
 - No COTW 02.11 gameplay addresses or live animal/player/weapon data bindings have been verified.
 - Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. The candidate runtime structures and population deserializer RVA are unverified; the population hook is deliberately disabled and excluded from the SPRX.
-- Grey Wolf Great One fur lookup is a seed calculator only; it does not mark an animal as a Great One or change a live wolf.
 - Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
