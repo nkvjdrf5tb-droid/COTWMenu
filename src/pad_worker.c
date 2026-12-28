@@ -185,12 +185,6 @@ void cotw_pad_worker_set_hook_active(int active)
 
 void cotw_pad_worker_process(OrbisPadData *data)
 {
-    const uint32_t menu_buttons =
-        ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN |
-        ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT |
-        ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_R1 |
-        ORBIS_PAD_BUTTON_SQUARE | ORBIS_PAD_BUTTON_CROSS |
-        ORBIS_PAD_BUTTON_CIRCLE;
     cotw_input input;
     int was_visible;
 
@@ -205,10 +199,17 @@ void cotw_pad_worker_process(OrbisPadData *data)
         (void)cotw_menu_input(&g_pad_menu, input);
     (void)scePthreadMutexUnlock(&g_menu_mutex);
 
-    /* Consume menu controls while the overlay is active, plus the open chord
-     * on the frame it toggles. All other gameplay buttons pass through. */
-    if (was_visible || input == COTW_INPUT_MENU_TOGGLE)
-        data->buttons &= ~menu_buttons;
+    /* Consume every gameplay control while the full-screen menu is open.
+     * The open/close chord frame is consumed too, so it never leaks to game. */
+    if (was_visible || input == COTW_INPUT_MENU_TOGGLE) {
+        data->buttons = 0;
+        data->leftStick.x = 128;
+        data->leftStick.y = 128;
+        data->rightStick.x = 128;
+        data->rightStick.y = 128;
+        data->analogButtons.l2 = 0;
+        data->analogButtons.r2 = 0;
+    }
 }
 
 int cotw_pad_worker_snapshot(cotw_menu_state *out_state)
