@@ -15,6 +15,7 @@ int main(void)
     uint32_t shader[OSD8_NWORDS];
     uint32_t dcb[32];
     uint32_t size = 0;
+    volatile uint64_t marker = 0;
 
     memset(&target, 0, sizeof(target));
     memset(palette, 0, sizeof(palette));
@@ -30,8 +31,8 @@ int main(void)
     target.regs[5] = 8u;
 
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, dcb, &size) == 1);
-    assert(size == 26u * sizeof(uint32_t));
+                                  shader, &marker, dcb, &size) == 1);
+    assert(size == 32u * sizeof(uint32_t));
     assert(table[8] == (uint32_t)(target.base_address >> 8));
     assert(table[9] == (((uint32_t)(target.base_address >> 40) & 0xFFu) |
                         (10u << 20)));
@@ -53,6 +54,9 @@ int main(void)
     assert(dcb[12] == 0xC0031502u);
     assert(dcb[13] == (VOV_W + 7u) / 8u);
     assert(dcb[14] == (VOV_MAX_H + 7u) / 8u);
+    assert(dcb[26] == 0xC0044700u);
+    assert(dcb[27] == 0x528u);
+    assert(dcb[28] == (uint32_t)(uintptr_t)&marker);
 
     target.slot = 1;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
