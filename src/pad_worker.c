@@ -61,6 +61,25 @@ static int resolve_pad_api(void)
     return (p_get_initial_user && p_get_pad_handle && p_read_pad_state) ? 0 : -3;
 }
 
+
+int cotw_pad_worker_resolve_read_state(void **out_function)
+{
+    int32_t result = 0;
+    if (!out_function) return -1;
+    if (g_pad_module < 0) {
+        g_pad_module = (int32_t)sceKernelLoadStartModule(
+            "libScePad.sprx", 0, 0, 0, 0, &result);
+        if (g_pad_module < 0) return -2;
+    }
+    if (!p_read_pad_state &&
+        sceKernelDlsym(g_pad_module, "scePadReadState",
+                       (void **)&p_read_pad_state) < 0)
+        p_read_pad_state = 0;
+    if (!p_read_pad_state) return -3;
+    *out_function = (void *)p_read_pad_state;
+    return 0;
+}
+
 static int acquire_game_pad(void)
 {
     int32_t user = 0;
