@@ -58,9 +58,9 @@ typedef struct cotw_population_reserve_runtime {
     uint8_t reserved_4e[2];
 } cotw_population_reserve_runtime;
 
-/* ADF-derived candidate structures only. EBOOT v02.11 disassembly shows a
- * 0x98-byte runtime group stride, so these compact layouts are NOT verified
- * runtime objects and must never be passed a live game pointer. */
+/* ADF-derived candidate structures only. EBOOT v02.11 shows a 0x98-byte
+ * runtime group stride and a 0x10C8-byte animal copy object. These compact
+ * structs are NOT runtime objects and must never be passed live game pointers. */
 typedef int (*cotw_population_memory_check_fn)(const void *address, size_t bytes,
                                                int writable, void *userdata);
 size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve);
