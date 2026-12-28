@@ -17,7 +17,6 @@ int cotw_fur_find_rare_seed(uint32_t species_hash, uint8_t gender,
 int cotw_fur_find_variant_seed(uint32_t species_hash, uint8_t gender,
                                const char *variant, uint32_t start_seed,
                                uint32_t max_attempts, uint32_t *out_seed);
-/* Great One fur lookup uses a separate species table. Currently populated for Grey Wolf. */
 #ifdef __cplusplus
 }
 #endif
