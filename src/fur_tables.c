@@ -2184,7 +2184,9 @@ int cotw_fur_make_rare_seed(uint32_t species_hash, uint8_t gender,
     }
 
     /* Invert the odd MSVC LCG multiplier modulo 2^32. */
-    uint32_t state = mantissa << 16;
+    uint32_t mixed = salt * 0x9E3779B9u + 0x7F4A7C15u;
+    uint32_t state = (mantissa << 16) | (mixed & 0xFFFFu) |
+                    ((mixed & 0x10000u) << 15);
     *out_seed = (state - 0x00269EC3u) * 0xB9B33155u;
     if (out_variant) {
         const char *name = 0;
