@@ -214,7 +214,6 @@ static int video_buffer_matches(const cotw_pm4_target *target,
 {
     int match = 0;
     uint32_t expected_format = 0;
-    uint32_t expected_tile = 0;
 
     if (!target || !g_target_mutex_ready) return 0;
     (void)scePthreadMutexLock(&g_target_mutex);
@@ -226,7 +225,6 @@ static int video_buffer_matches(const cotw_pm4_target *target,
         expected_format = 10u;
     else if (g_video_attr.format == 0x88000000u)
         expected_format = 9u;
-    expected_tile = g_video_attr.tilingMode == 0u ? 10u : 8u;
 
     if (video_handle == (uint32_t)g_video_handle &&
         display_index < g_video_buffer_count &&
@@ -236,8 +234,7 @@ static int video_buffer_matches(const cotw_pm4_target *target,
         g_video_attr.height <= target->height &&
         target->height - g_video_attr.height <= 16u &&
         expected_format != 0u &&
-        ((target->regs[4] >> 2) & 0x1Fu) == expected_format &&
-        (target->regs[5] & 0x1Fu) == expected_tile)
+        ((target->regs[4] >> 2) & 0x1Fu) == expected_format)
         match = 1;
 
     (void)scePthreadMutexUnlock(&g_target_mutex);
