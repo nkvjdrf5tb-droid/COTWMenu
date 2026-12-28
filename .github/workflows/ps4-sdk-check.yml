@@ -46,6 +46,8 @@ jobs:
           /tmp/test_menu_model
           cc -std=c11 -Wall -Wextra -Werror -I"$OO_PS4_TOOLCHAIN/include" -Isrc src/menu_model.c src/pad_input.c tests/test_pad_input.c -o /tmp/test_pad_input
           /tmp/test_pad_input
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/pm4_scan.c tests/test_pm4_scan.c -o /tmp/test_pm4_scan
+          /tmp/test_pm4_scan
 
       - name: Fetch GoldHEN Plugin SDK
         run: git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$RUNNER_TEMP/GoldHEN_Plugins_SDK"
