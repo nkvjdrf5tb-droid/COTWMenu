@@ -9,6 +9,8 @@
 - A worker reads the controller handle already opened by the game using `scePadGetHandle` / `scePadReadState`; it does not call `scePadInit` or `scePadOpen`.
 - Physical R1 + Square and navigation button edges are translated into menu-model events.
 - Menu state snapshots are mutex-protected for future renderer access.
+- A bounded PM4 scanner reconstructs GNM color-target dimensions and base addresses from DCB context-register writes, including validated indirect-buffer chains.
+- An ELF64 dynamic-relocation parser and version-gated GNM flip observer are implemented; the observer is not activated until the full renderer can be connected.
 
 ## Not implemented
 - Full-screen in-game renderer / GNM presentation hook.
