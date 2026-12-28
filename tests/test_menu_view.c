@@ -18,7 +18,7 @@ int main(void)
     assert(view.show_fps == 0);
     assert(view.full_screen == 1);
     assert(view.nrows == 7);
-    assert(strcmp(view.rows[0].label, "Rare fur preference (local)") == 0);
+    assert(strcmp(view.rows[0].label, "Rare fur on reserve load") == 0);
     assert(view.rows[0].kind == VOV_TOGGLE);
     assert(view.rows[2].tag == VOV_TAG_INERT);
     assert(strcmp(view.rows[2].value, "LOCKED") == 0);
