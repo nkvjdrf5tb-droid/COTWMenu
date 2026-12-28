@@ -8,14 +8,15 @@
 extern "C" {
 #endif
 
-#define COTW_MENU_PAGE_COUNT 4
-#define COTW_MENU_MAX_ENTRIES 4
+#define COTW_MENU_PAGE_COUNT 5
+#define COTW_MENU_MAX_ENTRIES 16
 
 typedef enum {
     COTW_PAGE_ANIMALS = 0,
     COTW_PAGE_PLAYER,
     COTW_PAGE_WEAPONS,
-    COTW_PAGE_SETTINGS
+    COTW_PAGE_SETTINGS,
+    COTW_PAGE_EXTRAS
 } cotw_page_id;
 
 typedef enum {
