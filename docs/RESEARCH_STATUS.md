@@ -4,7 +4,7 @@
 
 - Game: theHunter: Call of the Wild
 - PS4 title ID: CUSA08661
-- Installed game version observed: 01.06
+- Target game version: 02.11 (Title ID CUSA08661)
 - Console environment: PS4 14.05 with GoldHEN 2.4b19.2
 - Intended plugin filename: COTWMenu.sprx
 
@@ -16,9 +16,9 @@
 
 ## Not solved yet
 
-- No verified COTW 1.06 PS4 game-function addresses or graphics/input hooks have been established.
+- No verified COTW 02.11 game-feature addresses or live animal-memory structures have been established. The branch now contains a guarded GNM submit observer and a CPU-side overlay rasterizer, but no GPU compositing path is connected yet.
 - No live-animal fur/seed field has been confirmed for the PS4 build.
-- No installable COTWMenu.sprx is being claimed at this stage.
+- The SPRX builds are SDK/observer artifacts only; no working in-game menu is being claimed at this stage.
 
 ## Build policy
 
