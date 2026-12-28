@@ -86,7 +86,6 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     /* An EOP timestamp proves the previous DCB has stopped reading its table. */
     if (g_overlay_slot_used[slot] && *marker == 0)
         return 0;
-    *marker = 0;
     shader = g_overlay_memory + OVL_SHADER_OFFSET;
 
     if (!cotw_overlay_build_dcb(target, palette, pixels,
@@ -94,11 +93,28 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
                                 marker, (uint32_t *)dcb, &size))
         return 0;
 
+    *marker = 0;
     g_overlay_slot_used[slot] = 1;
     __asm__ volatile("sfence" ::: "memory");
     *out_dcb = dcb;
     *out_size = size;
     return 1;
+}
+
+void cotw_overlay_gpu_cancel(void *dcb)
+{
+    if (!g_overlay_memory || !dcb) return;
+    for (unsigned i = 0; i < OVL_SLOT_COUNT; ++i) {
+        void *slot_dcb = g_overlay_memory + OVL_DCB_OFFSET +
+                         (size_t)i * OVL_SLOT_BYTES;
+        if (slot_dcb == dcb) {
+            volatile uint64_t *marker =
+                (volatile uint64_t *)((uint8_t *)slot_dcb + OVL_MARKER_OFFSET);
+            *marker = 0;
+            g_overlay_slot_used[i] = 0;
+            return;
+        }
+    }
 }
 
 void cotw_overlay_gpu_shutdown(void)
