@@ -305,11 +305,9 @@ int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix, unsigne
         rect(&c, 0, yoff, W, HEAD, C_YELLOW);
         char line[64], t[44];
         upper(t, m->title[0] ? m->title : "GAME", sizeof(t));
-        const int room = W - 2 * PAD - 70, lead = text_w(&vov_mono20, "VCFG · ", 1) + 1;
-        int x = PAD;
-        if (lead + text_w(&vov_mono20, t, 1) <= room) x = text(&c, &vov_mono20, PAD, yoff + 40, "VCFG · ", C_INK, C_YELLOW, 1, 0);
-        else fit_words(t, room);   // the game's name alone, as many words of it as there is room for
-        text(&c, &vov_mono20, x, yoff + 40, t, C_INK, C_YELLOW, 1, W - PAD - 70);
+        const int room = W - 2 * PAD - 70;
+        fit_words(t, room);
+        text(&c, &vov_mono20, PAD, yoff + 40, t, C_INK, C_YELLOW, 1, W - PAD - 70);
         mark(&c, W - PAD - 56, yoff + 22, 14);
         fmt_x10(line, (m->out_fps_x10 + 5) / 10 * 10, 0);
         x = text(&c, &vov_big84, PAD - 4, yoff + 134, line, C_INK, C_YELLOW, -2, 0);
