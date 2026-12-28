@@ -38,11 +38,35 @@ static void make_buffer_descriptor(uint32_t *v, uint64_t address,
     v[3] = 0x00027FACu;
 }
 
+static int overlay_viewport(const cotw_pm4_target *target,
+                            uint32_t *x, uint32_t *y, uint32_t *scale,
+                            uint32_t *dispatch_x, uint32_t *dispatch_y)
+{
+    if (!target || !x || !y || !scale || !dispatch_x || !dispatch_y ||
+        target->width < 1280u || target->height < 720u)
+        return 0;
+
+    for (uint32_t s = 0; s <= 15u; ++s) {
+        uint32_t step = 256u + 64u * s;
+        uint32_t w = (VOV_W * 256u + step - 1u) / step;
+        uint32_t h = (VOV_MAX_H * 256u + step - 1u) / step;
+        if (w <= target->width && h <= target->height) {
+            *x = (target->width - w) / 2u;
+            *y = (target->height - h) / 2u;
+            *scale = s;
+            *dispatch_x = (w + 7u) / 8u;
+            *dispatch_y = (h + 7u) / 8u;
+            return *x <= 4095u && *y <= 4095u;
+        }
+    }
+    return 0;
+}
+
 static int valid_target(const cotw_pm4_target *target)
 {
     uint32_t format;
     if (!target || !target->base_address || target->slot != 0 ||
-        target->width < VOV_W || target->height < VOV_MAX_H ||
+        target->width < 1280u || target->height < 720u ||
         target->width > 16384u || target->height > 16384u)
         return 0;
     format = (target->regs[4] >> 2) & 0x1Fu;
@@ -61,9 +85,11 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
                            uint32_t *dcb, uint32_t *out_size)
 {
     uint64_t table_address, shader_address, target_bytes;
-    uint32_t *p;
+    uint32_t *p, x0, y0, scale, dispatch_x, dispatch_y;
     if (!valid_target(target) || !palette || !pixels || !table ||
-        !shader || !completion_marker || !dcb || !out_size)
+        !shader || !completion_marker || !dcb || !out_size ||
+        !overlay_viewport(target, &x0, &y0, &scale,
+                          &dispatch_x, &dispatch_y))
         return 0;
 
     memset(table, 0, 0x230u);
@@ -75,7 +101,7 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
                            VOV_PIX_SZ);
     table[136] = 0;
     table[137] = 0;
-    table[138] = 0;
+    table[138] = x0 | (scale << 12) | (y0 << 16);
     table[139] = (VOV_W / 16u) | ((VOV_MAX_H / 16u) << 8) |
                  (OVL_ALPHA << 16) | (2u << 24);
 
@@ -139,8 +165,8 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     *p++ = OSD8_RSRC2;
 
     *p++ = PKT3(0x15, 4, 1);
-    *p++ = (VOV_W + 7u) / 8u;
-    *p++ = (VOV_MAX_H + 7u) / 8u;
+    *p++ = dispatch_x;
+    *p++ = dispatch_y;
     *p++ = 1;
     *p++ = 1;
 
