@@ -9,7 +9,7 @@ int main(void)
     cotw_population_reserve_runtime reserve;
     cotw_animal_population_runtime population;
     cotw_animal_group_runtime group;
-    cotw_animal_runtime animals[3];
+    cotw_animal_runtime animals[4];
     const char *variant = 0;
     uint32_t weight = 0, total = 0;
     uint32_t old_rare_seed = 2403515380u;
@@ -36,9 +36,15 @@ int main(void)
     animals[1].visual_variation_seed = old_rare_seed;
     animals[1].id = 102u;
 
-    animals[2].gender = 3;
+    animals[2].gender = 1;
+    animals[2].feature_modifiers = 1u; /* Great One flag */
     animals[2].visual_variation_seed = 123u;
     animals[2].id = 103u;
+
+    animals[3].gender = 1;
+    animals[3].is_scripted = 1u;
+    animals[3].visual_variation_seed = 456u;
+    animals[3].id = 104u;
 
     reserve.populations.begin = &population;
     reserve.populations.end = (uint8_t *)&population + sizeof(population);
@@ -51,6 +57,7 @@ int main(void)
     assert((uint64_t)weight * 100u <= total);
     assert(animals[1].visual_variation_seed == old_rare_seed);
     assert(animals[2].visual_variation_seed == 123u);
+    assert(animals[3].visual_variation_seed == 456u);
 
     reserve.populations.end = (void *)((uintptr_t)reserve.populations.begin - 1u);
     assert(cotw_population_apply_rare_fur(&reserve) == 0u);
