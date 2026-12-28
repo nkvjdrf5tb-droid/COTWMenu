@@ -17,6 +17,8 @@ int main(void)
     uint32_t size = 0;
 
     memset(&target, 0, sizeof(target));
+    memset(palette, 0, sizeof(palette));
+    memset(shader, 0, sizeof(shader));
     assert(pixels != 0);
     memset(table, 0xA5, sizeof(table));
     memset(dcb, 0, sizeof(dcb));
