@@ -22,6 +22,7 @@ static OrbisPthreadMutex g_menu_mutex;
 static volatile int g_pad_run;
 static int g_pad_thread_started;
 static int g_menu_mutex_ready;
+static volatile int g_pad_hook_active;
 static cotw_menu_state g_pad_menu;
 static uint32_t g_previous_buttons;
 
@@ -97,6 +98,11 @@ static void *pad_worker_main(void *arg)
             next_resolve = now + 1000000;
         }
 
+        if (__atomic_load_n(&g_pad_hook_active, __ATOMIC_ACQUIRE)) {
+            sceKernelUsleep(8000);
+            continue;
+        }
+
         if (pad_handle >= 0 && p_read_pad_state) {
             OrbisPadData data;
             memset(&data, 0, sizeof(data));
@@ -145,6 +151,45 @@ int cotw_pad_worker_start(void)
     }
     g_pad_thread_started = 1;
     return 0;
+}
+
+
+void cotw_pad_worker_set_hook_active(int active)
+{
+    if (g_menu_mutex_ready)
+        (void)scePthreadMutexLock(&g_menu_mutex);
+    g_previous_buttons = 0;
+    __atomic_store_n(&g_pad_hook_active, active ? 1 : 0, __ATOMIC_RELEASE);
+    if (g_menu_mutex_ready)
+        (void)scePthreadMutexUnlock(&g_menu_mutex);
+}
+
+void cotw_pad_worker_process(OrbisPadData *data)
+{
+    const uint32_t menu_buttons =
+        ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN |
+        ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT |
+        ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_R1 |
+        ORBIS_PAD_BUTTON_SQUARE | ORBIS_PAD_BUTTON_CROSS |
+        ORBIS_PAD_BUTTON_CIRCLE;
+    cotw_input input;
+    int was_visible;
+
+    if (!data || !data->connected || !g_menu_mutex_ready)
+        return;
+
+    (void)scePthreadMutexLock(&g_menu_mutex);
+    was_visible = g_pad_menu.visible != 0;
+    input = cotw_pad_translate(data, &g_previous_buttons,
+                               g_pad_menu.visible);
+    if (input != COTW_INPUT_NONE)
+        (void)cotw_menu_input(&g_pad_menu, input);
+    (void)scePthreadMutexUnlock(&g_menu_mutex);
+
+    /* Consume menu controls while the overlay is active, plus the open chord
+     * on the frame it toggles. All other gameplay buttons pass through. */
+    if (was_visible || input == COTW_INPUT_MENU_TOGGLE)
+        data->buttons &= ~menu_buttons;
 }
 
 int cotw_pad_worker_snapshot(cotw_menu_state *out_state)
