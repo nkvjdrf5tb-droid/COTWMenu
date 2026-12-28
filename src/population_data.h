@@ -58,10 +58,15 @@ typedef struct cotw_population_reserve_runtime {
     uint8_t reserved_4e[2];
 } cotw_population_reserve_runtime;
 
-/* Compact records produced by the CUSA08661 v02.11 reserve-file deserializer.
- * These are not the larger live manager/actor objects; do not pass live pointers. */
+/* Runtime reserve/population/group/animal layouts confirmed from CUSA08661
+ * v02.11 type-specific copy routines. Use only with reserve-copy objects. */
 typedef int (*cotw_population_memory_check_fn)(const void *address, size_t bytes,
                                                int writable, void *userdata);
+#define COTW_GREY_WOLF_SPECIES_HASH 0xD15DFA04u
+
+size_t cotw_population_mark_great_one_wolf_checked(
+    cotw_population_reserve_runtime *reserve,
+    cotw_population_memory_check_fn memory_check, void *userdata);
 size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve);
 size_t cotw_population_apply_rare_fur_checked(
     cotw_population_reserve_runtime *reserve,
