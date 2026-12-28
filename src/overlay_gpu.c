@@ -71,7 +71,7 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
 
     if (!g_overlay_ready || !out_dcb || !out_size || !target)
         return 0;
-    if (__atomic_test_and_set(&g_overlay_prepare_lock, __ATOMIC_ACQUIRE))
+    if (__atomic_exchange_n(&g_overlay_prepare_lock, 1u, __ATOMIC_ACQUIRE))
         return 0;
 
     if (cotw_pad_worker_snapshot(&state) != 0 ||
@@ -109,7 +109,7 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     prepared = 1;
 
 done:
-    __atomic_clear(&g_overlay_prepare_lock, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_overlay_prepare_lock, 0u, __ATOMIC_RELEASE);
     return prepared;
 }
 
