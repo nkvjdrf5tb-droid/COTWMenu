@@ -6,11 +6,14 @@
 - GoldHEN PRX bootstrap and remote OpenOrbis cross-build workflow.
 - Renderer-independent menu model with Animals, Player, Weapons, and Settings pages.
 - Menu state supports selection movement, visibility toggle events, and local toggle values.
-- Intended open chord: R1 + Square.
+- A worker reads the controller handle already opened by the game using `scePadGetHandle` / `scePadReadState`; it does not call `scePadInit` or `scePadOpen`.
+- Physical R1 + Square and navigation button edges are translated into menu-model events.
+- Menu state snapshots are mutex-protected for future renderer access.
 
 ## Not implemented
 - Full-screen in-game renderer / GNM presentation hook.
-- Controller polling and mapping from the physical R1 + Square chord to the menu input event.
+- Full-screen GNM renderer / render-submit hook.
+- Suppression of menu button presses from the game (the current observer intentionally leaves game input untouched).
 - COTW 02.11 function addresses or graphics hooks.
 - Verified live animal fur/seed discovery or animal modification.
 - Working spawn, Great One, money, XP, or weapon-unlock actions.
