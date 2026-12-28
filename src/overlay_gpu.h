@@ -11,6 +11,7 @@ extern "C" {
 
 int cotw_overlay_gpu_init(void);
 void cotw_overlay_gpu_shutdown(void);
+void cotw_overlay_gpu_cancel(void *dcb);
 
 /* Called by the GNM flip hook. Returns 1 when an overlay DCB was prepared. */
 int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
