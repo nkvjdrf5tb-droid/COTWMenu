@@ -14,6 +14,9 @@ cotw_input cotw_pad_translate(const OrbisPadData *pad,
                               uint32_t *previous_buttons,
                               uint8_t menu_visible);
 
+/* Neutralize all gameplay controls after the menu has consumed the sample. */
+void cotw_pad_neutralize(OrbisPadData *pad);
+
 #ifdef __cplusplus
 }
 #endif
