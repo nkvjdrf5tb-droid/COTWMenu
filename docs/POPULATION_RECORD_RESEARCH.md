@@ -60,31 +60,35 @@ These references are reverse-engineering leads, not proof that the same live mem
 
 ## EBOOT runtime-layout cross-check (02.11)
 
-Static disassembly of the supplied EBOOT exposes the ADF type-hash dispatch:
+The supplied EBOOT's type-hash dispatch and type-specific copy routines confirm
+the live reserve/population layout used by the guarded population hook:
 
-- `AnimalPopulationReserveData_9` hash `0x480C5171` is tested at RVA
-  `0x00109DC14`; the branch calls a type-specific routine at RVA
-  `0x001193790`.
-- `AnimalPopulationData_8` hash `0xA3DCC35F` is tested at RVA
-  `0x0010A1031`; the branch calls a type-specific routine at RVA
-  `0x001193650`.
-- The latter routine allocates/copies the population's group array using a
-  `0x98`-byte element stride. The ADF-serialized `AnimalGroupData_5` record is
-  only `0x30` bytes. This proves that the live runtime group object is not the
-  serialized ADF record with a simple pair of vector pointers added.
-- `AnimalData_5` hash `0xA0A39934` dispatches to a copy routine at RVA
-  `0x00117B340`. The routine copies a `0x10C8`-byte object (the first
-  `0xC8` bytes field-by-field, followed by a `0x1000`-byte tail). The ADF
-  animal record is only `0x20` bytes. The runtime animal array stride is
-  therefore not the ADF record size; the exact nested field map still needs
-  analysis.
-- The reserve copy path also handles additional vector members at source
-  offsets `+0x58/+0x60` and `+0x78/+0x80`; the complete live object map and
-  nested animal element stride are not yet established.
+- `AnimalData_5` hash `0xA0A39934` dispatches to the copy routine at RVA
+  `0x001177340`. It copies exactly `0x20` bytes: gender at `+0x00`, weight
+  at `+0x04`, score at `+0x08`, feature modifiers at `+0x0C`, scripted flag
+  at `+0x0D`, `VisualVariationSeed` at `+0x10`, ID at `+0x14`, and map
+  position at `+0x18/+0x1C`.
+- `AnimalGroupData_5` hash `0xEDD94C0D` dispatches to the copy routine at RVA
+  `0x001177390`. It expands the serialized `0x30`-byte group to a `0x50`-byte
+  runtime group. Its animal vector contains `0x20`-byte animal records.
+- `AnimalPopulationData_8` hash `0xA3DCC35F` dispatches to the copy routine at
+  RVA `0x00118F650`. It expands the serialized `0x60`-byte population record
+  to a `0xA0`-byte runtime object. The copy routine confirms the groups vector
+  at `+0x08`, repopulate-data vector at `+0x28`, score/count/revision at
+  `+0x48/+0x4C/+0x50`, group-to-warren vector at `+0x58`, skip counter at
+  `+0x78`, and conditions vector at `+0x80`.
+- `AnimalPopulationReserveData_9` hash `0x480C5171` is dispatched at RVA
+  `0x001099C14` to the copy routine at RVA `0x00118F790`. It expands the
+  serialized `0x30)-byte reserve root to a `0x50)-byte runtime object, with
+  populations vector at `+0x08`, hunting-pressure vector at `+0x28`,
+  reserve seed at `+0x48`, and atypicals cooldown at `+0x4C`. Population
+  elements expand from `0x60` to `0xA0` bytes.
 
-Consequently, the compact structures in `src/population_data.h` are only
-ADF-derived placeholders for host-side transformation tests. They are not
-validated runtime structures and must never be passed a live game pointer.
-The population hook remains disabled and excluded from the SPRX. Do not enable
-it until the complete type-specific copy/deserialization paths and all nested
-vector/element layouts have been mapped from this exact EBOOT.
+The candidate structures in `src/population_data.h` now match these EBOOT
+copy sizes and field offsets, with compile-time assertions. The population hook
+is version-gated by the exact type-dispatch callsite bytes and function prologue.
+It runs the rare-fur mutation only after the reserve copy routine returns and
+only when the in-menu `Rare fur on reserve load` toggle is enabled. Great One
+and scripted records are skipped because their feature flags use a separate
+appearance path. The fur-weight table itself still comes from the separately
+reverse-engineered scanner project and requires in-game validation on PS4.
