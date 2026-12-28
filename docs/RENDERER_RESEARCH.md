@@ -24,3 +24,14 @@ Shader compiler reference: https://github.com/PS4-OpenGNM/opengnm-psbc
 ## Version boundary
 
 The renderer reference solves the generic overlay problem; it does not provide COTW game-data offsets. Any animal, player, weapon, fur, or spawn modification still requires independent verification against CUSA08661 v02.11.
+
+### Retail PrepareFlip packet signature
+
+The splice point is now matched to the public `Faultz/libpsrender` GNM path:
+the final DCB must end in a 64-dword packet with header `0xC03E1000`, and
+word 1 must be one of `0x68750777`, `0x68750778`, `0x68750780`, or
+`0x68750781`. The overlay DCB carries those final 64 dwords after its draw
+commands, and the original final DCB is truncated before the packet. This
+avoids guessing a variable-length PM4 packet boundary. If the signature is
+absent, the original submit is forwarded unchanged.
+Reference implementation: https://github.com/Faultz/libpsrender/blob/main/libpsrender/source/renderer/render_context.cpp
