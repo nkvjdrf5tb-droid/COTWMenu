@@ -26,3 +26,20 @@ No profile pointer is captured, and the helpers are not wired to menu actions
 or the live plugin. Do not use these offsets as standalone process addresses.
 A version-guarded hook, field-layout confirmation, and hardware validation are
 required before enabling money, XP, skill, or perk writes.
+
+
+## Equipment and weapon arrays in the ADF schema
+
+The profile schema also contains these fixed-size UInt32 arrays:
+
+- `WeaponLevel`: 4 entries.
+- `WeaponScore`: 4 entries.
+- `EquipmentUnlocked`, `EquipmentOwned`, `EquipmentAmount`, and
+  `EquipmentBackPack`: 1024 entries each.
+- `Skills` and `SkillLevel`: 128 entries each.
+
+The presence and sizes of these arrays are confirmed in the profile ADF
+definitions. The meaning of each equipment index/hash and the exact runtime
+array offsets have not been mapped. Therefore the menu's weapon, ammunition,
+and equipment unlock actions remain disabled; writing blanket values into these
+arrays would be unsafe.
