@@ -65,6 +65,21 @@ int main(void)
     assert(animals[3].visual_variation_seed == 1u);
     assert(animals[4].visual_variation_seed == 789u);
 
+    /* Experimental Great One bit: at most one Grey Wolf per reserve. */
+    for (size_t i = 0; i < 5; ++i)
+        animals[i].feature_modifiers = 0u;
+    animals[3].is_scripted = 1u;
+    animals[4].feature_modifiers = 2u; /* Preserve unknown feature flags. */
+    assert(cotw_population_mark_great_one_wolf_checked(&reserve, 0, 0) == 1u);
+    assert((animals[0].feature_modifiers & 1u) != 0u);
+    assert(animals[4].feature_modifiers == 2u);
+    assert(cotw_population_mark_great_one_wolf_checked(&reserve, 0, 0) == 0u);
+
+    population.name_hash_id = 0x12345678u;
+    for (size_t i = 0; i < 5; ++i)
+        animals[i].feature_modifiers = 0u;
+    assert(cotw_population_mark_great_one_wolf_checked(&reserve, 0, 0) == 0u);
+
     reserve.populations.end = (void *)((uintptr_t)reserve.populations.begin - 1u);
     assert(cotw_population_apply_rare_fur(&reserve) == 0u);
     return 0;
