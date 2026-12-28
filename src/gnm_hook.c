@@ -214,9 +214,12 @@ static int video_buffer_matches(const cotw_pm4_target *target,
 
     if (!target || !g_target_mutex_ready) return 0;
     (void)scePthreadMutexLock(&g_target_mutex);
-    if (g_video_attr.format == 0x80000000u)
+    /* OpenOrbis VideoOut.h defines A8B8G8R8_SRGB as 0x80002200.
+     * Match complete documented pixel-format values; don't accept a
+     * broad high-byte mask that could alias an unrelated scanout format. */
+    if (g_video_attr.format == 0x80002200u)
         expected_format = 10u;
-    else if (g_video_attr.format == 0x88000000u)
+    else if (g_video_attr.format == 0x88002200u)
         expected_format = 9u;
     expected_tile = g_video_attr.tilingMode == 0u ? 10u : 8u;
 
