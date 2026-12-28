@@ -9,7 +9,7 @@
 - OSD8 compute DCB builder with explicit compute group size, target cache synchronization, dispatch barrier, and completion timestamp.
 - Bounded PM4 scanner that follows validated indirect-buffer chains and reconstructs color-target base, dimensions, format, and tile mode.
 - Static analysis of the supplied v02.11 EBOOT's SCE jump-relocation table, yielding version-gated GOT offsets that are checked against resolved system exports before patching.
-- Version-gated hooks for GNM flip submission, pad reads, and VideoOut buffer registration. The overlay path verifies that the scanned target matches the buffer selected for the pending flip.
+- Version-gated hooks for GNM flip submission, pad reads, VideoOut buffer registration, and the 02.11 reserve deserializer. The overlay path verifies that the scanned target matches the buffer selected for the pending flip.
 - Flip-tail parser and tested submit-array splice helper. The game's final flip packet is moved after the overlay DCB; original game DCB bytes are not modified.
 - R1 + Square menu toggle and controller navigation. When the pad import hook is available, menu controls are consumed before the game receives that pad sample.
 - Fur seed calculation, 127-species/gender probability lookup, and deterministic rare-seed generation from a separate MIT-licensed vendor-scanner reverse-engineering project; compatibility with PS4 v02.11 is not yet confirmed.
@@ -19,7 +19,7 @@
 ## Not yet verified
 - The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
-- No COTW 02.11 gameplay addresses or live animal/player/weapon data bindings have been verified.
+- No live player, weapon, money, XP, spawn, or Great One action bindings have been verified. The reserve deserializer and animal population structure offsets are the exception and are documented in the EBOOT research note.
 - Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. Candidate reserve/population type-dispatch paths were identified in the EBOOT. Disassembly shows a 0x98-byte runtime group stride and a 0x10C8-byte animal copy object versus ADF records of 0x30 and 0x20 bytes respectively, proving the compact ADF-derived structs are not live runtime layouts; the hook remains disabled. The population hook is deliberately disabled and excluded from the SPRX.
 - Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
