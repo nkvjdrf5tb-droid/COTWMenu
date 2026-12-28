@@ -45,7 +45,7 @@ build/menu_model.o: src/menu_model.c src/menu_model.h | build
 build/pad_input.o: src/pad_input.c src/pad_input.h src/menu_model.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-build/pad_worker.o: src/pad_worker.c src/pad_worker.h src/pad_input.h src/menu_model.h | build
+build/pad_worker.o: src/pad_worker.c src/pad_worker.h src/pad_input.h src/menu_model.h src/profile_hook.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
 build/vov.o: src/vov.c src/vov.h src/vov_fonts.h | build
