@@ -22,7 +22,7 @@
 #define COTW_MAP_PRIVATE 0x0002
 #define COTW_MAP_ANON    0x1000
 
-typedef void (*population_deserializer_fn)(void *, const void *);
+typedef int32_t (*population_deserializer_fn)(void *, const void *);
 
 static const uint8_t g_expected_prologue[COTW_PATCH_BYTES] = {
     0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41,
@@ -113,16 +113,14 @@ static int write_code(uintptr_t address, const void *bytes, size_t size)
     return 0;
 }
 
-static void population_deserializer_hook(void *out, const void *in)
+static int32_t population_deserializer_hook(void *out, const void *in)
 {
     population_deserializer_fn original = g_original_deserializer;
     cotw_menu_state state;
+    int32_t result = original ? original(out, in) : -1;
 
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
-    if (original)
-        original(out, in);
-
-    if (out && cotw_pad_worker_snapshot(&state) == 0 &&
+    if (out && result == 0 && cotw_pad_worker_snapshot(&state) == 0 &&
         cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 0)) {
         (void)cotw_population_apply_rare_fur_checked(
             (cotw_population_reserve_runtime *)out,
@@ -130,6 +128,7 @@ static void population_deserializer_hook(void *out, const void *in)
     }
 
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    return result;
 }
 
 int cotw_population_hook_install(void)
