@@ -69,7 +69,7 @@ build/elf_imports.o: src/elf_imports.c src/elf_imports.h | build
 build/gnm_hook.o: src/gnm_hook.c src/gnm_hook.h src/pm4_runtime.h src/pm4_scan.h src/overlay_gpu.h src/overlay_splice.h src/pad_worker.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-build/COTWMenu.elf: build/main.o build/fur_seed.o build/profile_data.o build/fur_tables.o build/population_data.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
+build/COTWMenu.elf: build/main.o build/fur_seed.o build/profile_data.o build/fur_tables.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
 	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/fur_seed.o build/profile_data.o build/fur_tables.o build/population_data.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/elf_imports.o build/gnm_hook.o -o $@ $(LDFLAGS)
 
 build/COTWMenu.prx: build/COTWMenu.elf
