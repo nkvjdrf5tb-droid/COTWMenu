@@ -83,3 +83,29 @@ not establish the seed-to-fur mapping or prove that changing a seed alone
 produces a selected fur. The current `AnimalData_5` schema has no explicit
 `IsGreatOne` field, so Great One state must not be inferred from that flag
 being absent or from a visual seed guess.
+
+## Retail import slots verified from the supplied 02.11 EBOOT
+
+The supplied EBOOT was parsed as a retail `ET_SCE_EXEC_ASLR` ELF. Its SHA-256
+is `9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2`.
+The SCE dynamic string/symbol/jump-relocation tables identify these imports:
+
+| Function | NID | Symbol index | `R_X86_64_JUMP_SLOT` file offset |
+|---|---|---:|---:|
+| `scePadReadState` | `YndgXqQVV7c` | 329 | `0x2b35368` |
+| `sceVideoOutRegisterBuffers` | `w3BY+tAEiQY` | 375 | `0x2b35f60` |
+| `sceGnmSubmitAndFlipCommandBuffers` | `xbxNatawohc` | 109 | `0x2b36738` |
+
+All three relocations are type 7 (JUMP_SLOT). Their file offsets fall in the
+third PT_LOAD's BSS-backed extent. That PT_LOAD has file offset
+`0x2adc000`, virtual address `0x2c00000`, and memory size `0x3006c1`.
+Applying `p_vaddr + (r_offset - p_offset)` gives image-relative GOT slots:
+
+- Pad read: `0x2c59368`
+- VideoOut buffer registration: `0x2c59f60`
+- GNM submit/flip: `0x2c5a738`
+
+The runtime hook uses only these version-gated offsets and additionally requires
+each loaded GOT value to equal the corresponding resolved system export before
+patching it. A mismatch fails closed; the offsets are not generalized to other
+game versions or EBOOT hashes.
