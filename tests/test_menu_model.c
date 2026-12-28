@@ -51,5 +51,13 @@ int main(void)
     state.selected = 2;
     assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 2) == 1);
+
+    page = cotw_menu_get_page(COTW_PAGE_WEAPONS);
+    assert(page && page->entry_count == 5);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_WEAPONS, 0) == 0);
+    state.page = COTW_PAGE_WEAPONS;
+    state.selected = 0;
+    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_WEAPONS, 0) == 1);
     return 0;
 }
