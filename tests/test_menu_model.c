@@ -14,6 +14,9 @@ int main(void)
     assert(page && page->entry_count == 7);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 0);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_SETTINGS, 1) == 1);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 0) == 0);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 1) == 0);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 2) == 0);
 
     assert(cotw_menu_input(&state, COTW_INPUT_MENU_TOGGLE) == 1);
     assert(state.visible == 1);
@@ -36,5 +39,17 @@ int main(void)
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_SETTINGS, 1) == 0);
     assert(cotw_menu_input(&state, COTW_INPUT_BACK) == 1);
     assert(state.visible == 0);
+
+    state.visible = 1;
+    state.page = COTW_PAGE_PLAYER;
+    state.selected = 0;
+    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 0) == 1);
+    state.selected = 1;
+    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 1) == 1);
+    state.selected = 2;
+    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 2) == 1);
     return 0;
 }
