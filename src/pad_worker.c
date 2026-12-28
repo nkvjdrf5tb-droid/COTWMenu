@@ -192,6 +192,15 @@ void cotw_pad_worker_set_animal_hook_ready(int ready)
     (void)scePthreadMutexUnlock(&g_menu_mutex);
 }
 
+void cotw_pad_worker_set_profile_hook_ready(int ready)
+{
+    if (!g_menu_mutex_ready)
+        return;
+    (void)scePthreadMutexLock(&g_menu_mutex);
+    g_pad_menu.profile_hook_ready = ready ? 1u : 0u;
+    (void)scePthreadMutexUnlock(&g_menu_mutex);
+}
+
 void cotw_pad_worker_process(OrbisPadData *data)
 {
     cotw_input input;
