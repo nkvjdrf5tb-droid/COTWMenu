@@ -138,7 +138,8 @@ size_t cotw_population_mark_great_one_wolf_checked(
             for (size_t a = 0; a < animal_count; ++a) {
                 if (animals[a].feature_modifiers & 1u)
                     return 0; /* A Great One wolf is already present. */
-                if (!candidate && animals[a].feature_modifiers == 0u &&
+                if (!candidate && animals[a].gender == 1u &&
+                    animals[a].feature_modifiers == 0u &&
                     animals[a].is_scripted == 0u)
                     candidate = &animals[a];
             }
