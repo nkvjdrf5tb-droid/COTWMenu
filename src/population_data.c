@@ -9,16 +9,32 @@ _Static_assert(sizeof(cotw_animal_runtime) == 0x20, "animal runtime layout");
 _Static_assert(offsetof(cotw_animal_runtime, visual_variation_seed) == 0x10,
                "animal seed offset");
 _Static_assert(sizeof(cotw_animal_group_runtime) == 0x50, "group runtime layout");
+_Static_assert(offsetof(cotw_animal_group_runtime, need_zone_path_guids) == 0x08,
+               "group need-zone vector offset");
 _Static_assert(offsetof(cotw_animal_group_runtime, animals) == 0x28,
                "group animals vector offset");
+_Static_assert(offsetof(cotw_animal_group_runtime, id) == 0x48,
+               "group id offset");
 _Static_assert(sizeof(cotw_animal_population_runtime) == 0xA0,
                "population runtime stride");
 _Static_assert(offsetof(cotw_animal_population_runtime, groups) == 0x08,
                "population groups vector offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, repopulate_data) == 0x28,
+               "population repopulate vector offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, initial_total_score) == 0x48,
+               "population initial score offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, group_to_warren_id) == 0x58,
+               "population warren vector offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, conditions_fulfilled) == 0x80,
+               "population conditions vector offset");
 _Static_assert(sizeof(cotw_population_reserve_runtime) == 0x50,
                "reserve runtime layout");
 _Static_assert(offsetof(cotw_population_reserve_runtime, populations) == 0x08,
                "reserve populations vector offset");
+_Static_assert(offsetof(cotw_population_reserve_runtime, hunting_pressure_map) == 0x28,
+               "reserve hunting-pressure vector offset");
+_Static_assert(offsetof(cotw_population_reserve_runtime, reserve_seed) == 0x48,
+               "reserve seed offset");
 
 static int vector_count(const cotw_game_vector *vector, size_t stride,
                         size_t maximum, size_t *out_count)
