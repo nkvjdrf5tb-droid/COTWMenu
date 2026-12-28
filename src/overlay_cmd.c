@@ -54,12 +54,13 @@ static int valid_target(const cotw_pm4_target *target)
 int cotw_overlay_build_dcb(const cotw_pm4_target *target,
                            const uint8_t *palette, const uint8_t *pixels,
                            uint32_t *table, const uint32_t *shader,
+                           volatile uint64_t *completion_marker,
                            uint32_t *dcb, uint32_t *out_size)
 {
     uint64_t table_address, shader_address;
     uint32_t *p;
     if (!valid_target(target) || !palette || !pixels || !table ||
-        !shader || !dcb || !out_size)
+        !shader || !completion_marker || !dcb || !out_size)
         return 0;
 
     memset(table, 0, 0x230u);
@@ -110,6 +111,14 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     *p++ = 0;
     *p++ = 0;
     *p++ = 0x0Au;
+
+    *p++ = PKT3(0x47, 5, 0);
+    *p++ = 0x528;
+    *p++ = (uint32_t)(uintptr_t)completion_marker;
+    *p++ = 0x60000000u |
+           ((uint32_t)((uintptr_t)completion_marker >> 32) & 0xFFFFu);
+    *p++ = 0;
+    *p++ = 0;
 
     *out_size = (uint32_t)((uintptr_t)p - (uintptr_t)dcb);
     return 1;
