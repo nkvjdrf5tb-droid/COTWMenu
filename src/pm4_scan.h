@@ -44,6 +44,10 @@ int cotw_pm4_scan(void *const dcb_addresses[], const uint32_t dcb_sizes[],
 /* Clears compression/fast-clear flags before a captured target is rebound. */
 void cotw_pm4_target_disable_compression(cotw_pm4_target *target);
 
+/* Finds the final VideoOut flip packet at the end of a DCB. */
+int cotw_pm4_find_flip_tail(const uint32_t *dcb, uint32_t dword_count,
+                            uint32_t *tail_offset, uint32_t *tail_dwords);
+
 #ifdef __cplusplus
 }
 #endif
