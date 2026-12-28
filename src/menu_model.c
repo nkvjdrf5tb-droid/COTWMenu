@@ -6,7 +6,7 @@
 
 /* Local preference toggles do not claim to modify the live game. */
 static const cotw_menu_entry animal_entries[] = {
-    ENTRY_TOGGLE("Rare fur on reserve load", 0),
+    ENTRY_TOGGLE("Rare fur preference (local)", 0),
     ENTRY_TOGGLE("Wolf GO priority (local)", 1),
     ENTRY_ACTION("Spawn animal"),
     ENTRY_ACTION("Great One controls"),
