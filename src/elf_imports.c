@@ -198,20 +198,25 @@ size_t cotw_elf_find_import_slots(void *image_base, size_t image_size,
     scan.is_et_exec = (eh->e_type == ET_EXEC);
     ph = (const Elf64_Phdr *)(base + eh->e_phoff);
 
+    /* Locate SCE dynlib data first: PT_DYNAMIC appears earlier in retail EBOOTs. */
     for (uint16_t i = 0; i < eh->e_phnum; ++i) {
         if (ph[i].p_type == PT_SCE_DYNLIBDATA) {
             scan.is_sce = 1;
             scan.dynlib_offset = ph[i].p_offset;
             scan.dynlib_size = ph[i].p_filesz;
-        } else if (ph[i].p_type == PT_DYNAMIC) {
+            break;
+        }
+    }
+    for (uint16_t i = 0; i < eh->e_phnum; ++i) {
+        if (ph[i].p_type == PT_DYNAMIC) {
             uintptr_t address = scan.is_sce
                 ? image_offset(&scan, ph[i].p_offset)
                 : resolve_vaddr(&scan, ph[i].p_vaddr);
-            if (!address || ph[i].p_memsz < sizeof(Elf64_Dyn) ||
-                !checked_range(&scan, address, (size_t)ph[i].p_memsz))
+            if (!address || ph[i].p_filesz < sizeof(Elf64_Dyn) ||
+                !checked_range(&scan, address, (size_t)ph[i].p_filesz))
                 return 0;
             dyn = (const Elf64_Dyn *)address;
-            dyn_count = (size_t)ph[i].p_memsz / sizeof(Elf64_Dyn);
+            dyn_count = (size_t)ph[i].p_filesz / sizeof(Elf64_Dyn);
             break;
         }
     }
