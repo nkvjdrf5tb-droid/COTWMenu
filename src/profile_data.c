@@ -4,6 +4,9 @@
 
 #include "weapon_hashes.h"
 
+_Static_assert(COTW_WEAPON_HASH_COUNT <= COTW_PROFILE_EQUIPMENT_UNLOCKED_COUNT,
+               "weapon catalog must fit in the EquipmentUnlocked array");
+
 uint32_t cotw_profile_read_u32(const void *profile, uint32_t offset)
 {
     uint32_t value = 0;
