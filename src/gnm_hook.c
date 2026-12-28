@@ -269,6 +269,7 @@ static int32_t gnm_submit_flip_hook(
      * The flip packet is moved after the overlay shader, never submitted
      * ahead of it. The game's DCB bytes themselves remain untouched. */
     if (original && flip_mode == 1u && dcb_addresses && dcb_sizes &&
+        ((ccb_addresses == 0) == (ccb_sizes == 0)) &&
         count > 0u && count <= 16u &&
         cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan) &&
         scan.has_last_slot0 &&
