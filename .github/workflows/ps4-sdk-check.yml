@@ -33,30 +33,20 @@ jobs:
       - name: Fetch GoldHEN Plugin SDK
         run: git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$RUNNER_TEMP/GoldHEN_Plugins_SDK"
 
-      - name: Build GoldHEN hook library
+      - name: Build GoldHEN SDK
         working-directory: ${{ runner.temp }}/GoldHEN_Plugins_SDK
         run: |
           make clean
           make
+          test -s build/crtprx.o
           test -s libGoldHEN_Hook.a
 
-      - name: Build COTWMenu SPRX
+      - name: Build COTWMenu SPRX with repository Makefile
         run: |
-          mkdir -p build
-          clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
-            -isysroot "$OO_PS4_TOOLCHAIN" \
-            -isystem "$OO_PS4_TOOLCHAIN/include" \
-            -I"$RUNNER_TEMP/GoldHEN_Plugins_SDK/include" \
-            src/main.c -o build/main.o
-          # Force extraction of the SDK's crtprx.o startup entry from the archive.
-          ld.lld build/main.o "$RUNNER_TEMP/GoldHEN_Plugins_SDK/libGoldHEN_Hook.a" \
-            -o build/COTWMenu.elf -m elf_x86_64 -pie \
-            --script "$OO_PS4_TOOLCHAIN/link.x" -u _init -e _init --eh-frame-hdr \
-            -L"$OO_PS4_TOOLCHAIN/lib" -lSceLibcInternal -lkernel -lSceSysmodule
-          "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" \
-            -in=build/COTWMenu.elf -out=build/COTWMenu.sprx \
-            --lib=COTWMenu.sprx --paid 0x3800000000000011
+          make clean
+          make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.sprx
+          file build/COTWMenu.sprx
 
       - name: Upload COTWMenu build
         uses: actions/upload-artifact@v4
