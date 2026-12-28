@@ -3,5 +3,6 @@
 
 int cotw_profile_hook_install(void);
 void cotw_profile_hook_remove(void);
+void cotw_profile_hook_poll(void);
 
 #endif
