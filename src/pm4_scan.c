@@ -220,43 +220,25 @@ void cotw_pm4_target_disable_compression(cotw_pm4_target *target)
 int cotw_pm4_find_flip_tail(const uint32_t *dw, uint32_t nd,
                             uint32_t *tail_offset, uint32_t *tail_dwords)
 {
-    uint32_t pos = 0, last_offset = 0, last_length = 0;
-    uint32_t last_opcode = 0, last_first_body = 0;
+    static const uint32_t markers[] = {
+        0x68750777u, 0x68750778u, 0x68750780u, 0x68750781u
+    };
+    uint32_t offset;
 
-    if (!dw || !tail_offset || !tail_dwords || nd < 32u || nd > 65536u)
+    /* Retail GNM places its 64-dword PrepareFlip packet at the very end
+     * of the final DCB. Match the validated libpsrender packet signature. */
+    if (!dw || !tail_offset || !tail_dwords || nd < 64u || nd > 65536u)
         return 0;
 
-    while (pos < nd) {
-        uint32_t header = dw[pos];
-        uint32_t type = header >> 30;
-        uint32_t count, opcode, length;
-
-        if (type == 2u) {
-            ++pos;
-            continue;
+    offset = nd - 64u;
+    if (dw[offset] != 0xC03E1000u)
+        return 0;
+    for (size_t i = 0; i < sizeof(markers) / sizeof(markers[0]); ++i) {
+        if (dw[offset + 1u] == markers[i]) {
+            *tail_offset = offset;
+            *tail_dwords = 64u;
+            return 1;
         }
-        if (type == 1u) return 0;
-
-        count = (header >> 16) & 0x3FFFu;
-        opcode = type == 3u ? ((header >> 8) & 0xFFu) : 0u;
-        length = (type == 3u && opcode == 0x10u && count == 0x3FFFu)
-            ? 1u : count + 2u;
-        if (length > nd - pos) return 0;
-
-        last_offset = pos;
-        last_length = length;
-        last_opcode = opcode;
-        last_first_body = length >= 2u ? dw[pos + 1u] : 0u;
-        pos += length;
-    }
-
-    if (pos == nd && last_opcode == 0x10u &&
-        last_length >= 32u && last_length <= 128u &&
-        (last_first_body >> 8) == 0x687507u &&
-        last_offset + last_length == nd) {
-        *tail_offset = last_offset;
-        *tail_dwords = last_length;
-        return 1;
     }
     return 0;
 }
