@@ -185,17 +185,19 @@ int cotw_population_hook_install(void)
     }
 
     memcpy(g_original_bytes, (const void *)target, COTW_PATCH_BYTES);
-    write_absolute_jump(jump, (uintptr_t)population_deserializer_hook);
-    if (write_code(target, jump, sizeof(jump)) != 0) {
-        (void)sceKernelMunmap(trampoline, COTW_TRAMPOLINE_BYTES);
-        memset(g_original_bytes, 0, sizeof(g_original_bytes));
-        return -6;
-    }
-
     g_target_address = target;
     g_trampoline = trampoline;
     g_original_deserializer = (population_deserializer_fn)trampoline;
     __atomic_store_n(&g_active_calls, 0u, __ATOMIC_RELEASE);
+    write_absolute_jump(jump, (uintptr_t)population_deserializer_hook);
+    if (write_code(target, jump, sizeof(jump)) != 0) {
+        g_target_address = 0;
+        g_trampoline = 0;
+        g_original_deserializer = 0;
+        memset(g_original_bytes, 0, sizeof(g_original_bytes));
+        (void)sceKernelMunmap(trampoline, COTW_TRAMPOLINE_BYTES);
+        return -6;
+    }
     g_hook_installed = 1;
     return 1;
 }
@@ -208,21 +210,22 @@ void cotw_population_hook_remove(void)
     /* Restore only if our detour is still present. */
     if (range_has_protection((void *)g_target_address, COTW_PATCH_BYTES,
                              COTW_PROT_READ | COTW_PROT_EXEC)) {
-        static const uint8_t jump_opcode[6] = {0xFF, 0x25, 0, 0, 0, 0};
-        if (memcmp((const void *)g_target_address, jump_opcode,
-                   sizeof(jump_opcode)) == 0)
+        uint8_t installed_jump[COTW_PATCH_BYTES];
+        write_absolute_jump(installed_jump,
+                            (uintptr_t)population_deserializer_hook);
+        if (memcmp((const void *)g_target_address, installed_jump,
+                   sizeof(installed_jump)) == 0)
             (void)write_code(g_target_address, g_original_bytes,
                              COTW_PATCH_BYTES);
     }
 
-    for (unsigned waited = 0;
-         waited < 2000u &&
-         __atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE) != 0u;
-         ++waited)
+    /* Let any CPU that fetched the detour finish entering the hook, then
+     * wait for every in-flight call before the PRX can be unloaded. */
+    sceKernelUsleep(100000);
+    while (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE) != 0u)
         sceKernelUsleep(1000);
 
-    if (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE) == 0u &&
-        g_trampoline)
+    if (g_trampoline)
         (void)sceKernelMunmap(g_trampoline, COTW_TRAMPOLINE_BYTES);
 
     g_trampoline = 0;
