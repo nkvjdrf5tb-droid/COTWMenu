@@ -340,6 +340,7 @@ int cotw_gnm_hook_install(void)
     uintptr_t *gnm_slot;
     uintptr_t gnm_original = 0;
     size_t patched = 0;
+    int pad_hooked = 0;
     int32_t module_result = 0;
     void *gnm_export = 0;
 
@@ -411,7 +412,8 @@ int cotw_gnm_hook_install(void)
             if (pad_patched) g_original_pad_read = (pad_read_fn)pad_export;
         }
         g_pad_slot_count = pad_patched;
-        cotw_pad_worker_set_hook_active(pad_patched != 0);
+        pad_hooked = pad_patched != 0;
+        cotw_pad_worker_set_hook_active(pad_hooked);
     }
 
     /* Capture the game's actual scanout buffer addresses and format. The
@@ -444,7 +446,8 @@ int cotw_gnm_hook_install(void)
         }
     }
 
-    return (int)patched;
+    return (int)patched | (pad_hooked ? 2 : 0) |
+           (g_video_slot_count ? 4 : 0);
 }
 
 void cotw_gnm_hook_remove(void)
