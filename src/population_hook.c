@@ -134,10 +134,11 @@ static void population_deserializer_hook(void *out, const void *in)
 
 int cotw_population_hook_install(void)
 {
-    sys_sdk_proc_info_t info;
+    struct proc_info info;
     uintptr_t target, callsite;
     uint8_t trampoline_code[COTW_PATCH_BYTES + 14u];
-    void *trampoline;
+    void *trampoline = 0;
+    int32_t mmap_result;
     uint8_t jump[COTW_PATCH_BYTES];
 
     if (g_hook_installed)
@@ -166,10 +167,11 @@ int cotw_population_hook_install(void)
                sizeof(g_expected_callsite)) != 0)
         return -3;
 
-    trampoline = sceKernelMmap(0, COTW_TRAMPOLINE_BYTES,
-                               COTW_PROT_READ | COTW_PROT_WRITE,
-                               COTW_MAP_PRIVATE | COTW_MAP_ANON, -1, 0);
-    if (!trampoline || trampoline == (void *)(intptr_t)-1)
+    mmap_result = sceKernelMmap(0, COTW_TRAMPOLINE_BYTES,
+                                COTW_PROT_READ | COTW_PROT_WRITE,
+                                COTW_MAP_PRIVATE | COTW_MAP_ANON,
+                                -1, 0, &trampoline);
+    if (mmap_result != 0 || !trampoline)
         return -4;
 
     memcpy(trampoline_code, (const void *)target, COTW_PATCH_BYTES);
