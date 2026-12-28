@@ -40,6 +40,8 @@ static size_t g_trampoline_size;
 static population_deserialize_fn g_original_population;
 static int g_hook_installed;
 static volatile uint32_t g_active_calls;
+static volatile int g_population_unloading;
+static int32_t g_target_old_protection;
 
 static int readable_range(const void *address, size_t bytes)
 {
@@ -70,7 +72,7 @@ static void write_absolute_jump(uint8_t *destination, uintptr_t target)
 }
 
 static int write_code(uintptr_t address, const void *bytes, size_t length,
-                      int32_t *out_old_protection)
+                      int32_t desired_protection)
 {
     void *region_start = 0, *region_end = 0;
     int32_t old_protection = 0;
@@ -95,9 +97,8 @@ static int write_code(uintptr_t address, const void *bytes, size_t length,
     memcpy((void *)address, bytes, length);
     __builtin___clear_cache((char *)address, (char *)(address + length));
     if (sceKernelMprotect((void *)page, (size_t)page_size,
-                          old_protection) != 0)
-        return -4;
-    if (out_old_protection) *out_old_protection = old_protection;
+                          desired_protection) != 0)
+        klog("[COTWMenu] population hook page protection restore failed\\n");
     return 0;
 }
 
@@ -114,7 +115,8 @@ static void population_deserialize_hook(void *out, const void *in)
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     if (original) original(out, in);
 
-    if (original && out && rare_fur_enabled()) {
+    if (original && out && !__atomic_load_n(&g_population_unloading, __ATOMIC_ACQUIRE) &&
+        rare_fur_enabled()) {
         size_t changed = cotw_population_apply_rare_fur(
             (cotw_population_reserve_runtime *)out);
         if (changed)
@@ -143,7 +145,11 @@ int cotw_population_hook_install(void)
 
     target = (uintptr_t)info.base_address + COTW_POPULATION_RVA;
     callsite = (uintptr_t)info.base_address + COTW_POPULATION_CALLSITE_RVA;
-    if (!readable_range((void *)target, sizeof(g_expected_prologue)) ||
+    void *region_start = 0, *region_end = 0;
+    if (sceKernelQueryMemoryProtection((void *)target, &region_start,
+                                       &region_end, &g_target_old_protection) != 0 ||
+        !(g_target_old_protection & COTW_PROT_EXEC) ||
+        !readable_range((void *)target, sizeof(g_expected_prologue)) ||
         !readable_range((void *)callsite, sizeof(g_expected_callsite)) ||
         memcmp((void *)target, g_expected_prologue,
                sizeof(g_expected_prologue)) != 0 ||
@@ -169,7 +175,7 @@ int cotw_population_hook_install(void)
 
     uint8_t patch[COTW_POPULATION_PROLOGUE_SIZE];
     write_absolute_jump(patch, (uintptr_t)population_deserialize_hook);
-    rc = write_code(target, patch, sizeof(patch), 0);
+    rc = write_code(target, patch, sizeof(patch), g_target_old_protection);
     if (rc != 0) {
         g_original_population = 0;
         g_trampoline = 0;
@@ -179,6 +185,7 @@ int cotw_population_hook_install(void)
     }
 
     g_target_address = target;
+    g_population_unloading = 0;
     g_hook_installed = 1;
     (void)sceKernelMprotect(trampoline, (size_t)page_size,
                             COTW_PROT_READ | COTW_PROT_EXEC);
@@ -212,4 +219,5 @@ void cotw_population_hook_remove(void)
         g_original_population = 0;
     }
     g_target_address = 0;
+    g_target_old_protection = 0;
 }
