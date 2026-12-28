@@ -111,7 +111,8 @@ static int pair(Canvas *c, int fg, int bg)
 static void rect(Canvas *c, int x, int y, int w, int h, int col)
 {
     if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)c->w) w = (int)c->w - x; if (y + h > (int)c->h) h = (int)c->h - y;
+    if (x + w > (int)c->w) w = (int)c->w - x;
+    if (y + h > (int)c->h) h = (int)c->h - y;
     for (int j = 0; j < h; j++) bset(c->pix + (size_t)(y + j) * c->w + x, col, (size_t)(w > 0 ? w : 0));
 }
 
