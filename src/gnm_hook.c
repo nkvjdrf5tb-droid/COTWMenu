@@ -301,10 +301,14 @@ int cotw_gnm_hook_install(void)
             if (current != pad_first_original) continue;
             uintptr_t original = 0;
             if (patch_pointer(pad_found[i], (uintptr_t)pad_read_hook,
-                              &original) == 0 && original == pad_first_original) {
-                g_pad_slots[pad_patched] = pad_found[i];
-                g_pad_originals[pad_patched] = original;
-                pad_patched++;
+                              &original) == 0) {
+                if (original == pad_first_original) {
+                    g_pad_slots[pad_patched] = pad_found[i];
+                    g_pad_originals[pad_patched] = original;
+                    pad_patched++;
+                } else {
+                    (void)restore_pointer(pad_found[i], original);
+                }
             }
         }
         g_pad_slot_count = pad_patched;
@@ -328,12 +332,11 @@ void cotw_gnm_hook_remove(void)
             (uintptr_t)pad_read_hook)
             (void)restore_pointer(g_pad_slots[i], g_pad_originals[i]);
     }
-    cotw_pad_worker_set_hook_active(0);
-
     /* No callback may still be executing when the module and GPU resources
      * are released by plugin_unload. */
     while (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE))
         sceKernelUsleep(1000);
+    cotw_pad_worker_set_hook_active(0);
 
     g_hook_installed = 0;
     g_slot_count = 0;
