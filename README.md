@@ -13,7 +13,7 @@ The source now contains a full-screen 1920×1072 menu renderer, five navigation 
 
 This implementation has passed host-side regression tests and the remote PS4 SDK build, but it has **not yet been validated on a real PS4**. It is not being presented as a confirmed working in-game menu until the GPU path, scanout match, and input interception are verified on CUSA08661 v02.11.
 
-Only the opt-in rare-fur seed update and experimental one-Great-One-wolf-per-reserve flag are wired to the version/signature-gated v02.11 reserve-copy hook; both default off and still need PS4 hardware validation. General animal spawning, other Great One controls, money, XP, and weapon unlocks remain disabled until their game-specific bindings are verified. Do not reuse older-version offsets.
+Only the opt-in rare-fur seed update and experimental one-Great-One-male-wolf-per-reserve flag are wired to the version/signature-gated v02.11 reserve-copy hook; both default off and still need PS4 hardware validation. General animal spawning, other Great One controls, money, XP, and weapon unlocks remain disabled until their game-specific bindings are verified. Do not reuse older-version offsets.
 
 ## Build
 
