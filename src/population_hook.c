@@ -117,9 +117,10 @@ static int32_t population_deserializer_hook(void *out, const void *in)
 {
     population_deserializer_fn original = g_original_deserializer;
     cotw_menu_state state;
-    int32_t result = original ? original(out, in) : -1;
+    int32_t result;
 
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    result = original ? original(out, in) : -1;
     if (out && result == 0 && cotw_pad_worker_snapshot(&state) == 0 &&
         cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 0)) {
         (void)cotw_population_apply_rare_fur_checked(
