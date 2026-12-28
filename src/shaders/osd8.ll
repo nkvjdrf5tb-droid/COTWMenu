@@ -1,7 +1,11 @@
 ; user_sgprs=2
 ; tgid_y=1
-; Full-screen dim + VOV panel composite. VOV remains 512x720 CPU bitmap;
-; step is supplied in table[144] as source pixels per output pixel in Q8.
+; osd8: composites the VCFG overlay panel (8-bit palette bitmap drawn on the CPU by overlay/vov.c) onto the frame.
+; table: +0x20 T#cur, +0x40 T#out, +0x200 V#palette (256 x BGRA8), +0x210 V#pixels (w * h bytes, row pitch w),
+;        +0x220 {rcas_con, rcas_flags, osd_xy (x0 | y0<<16, 12 bits each; bits 12..15 = s), osd_wh (w/16 | h/16<<8 |
+;        alpha_u8<<16 | flags<<24)}. s scales the panel down: source step (256 + 64 s) / 256 per target px (s = 2: 2/3,
+;        for the 1280x720 generated frame). Dispatch covers the scaled panel in 8x8 groups from the panel origin.
+;        flags: 1 = write T#out, 2 = write T#cur.
 target triple = "amdgcn--"
 declare <4 x float> @llvm.amdgcn.image.load.2d.v4f32.i32(i32 immarg, i32, i32, <8 x i32>, i32 immarg, i32 immarg)
 declare void @llvm.amdgcn.image.store.2d.v4f32.i32(<4 x float>, i32 immarg, i32, i32, <8 x i32>, i32 immarg, i32 immarg)
@@ -15,69 +19,34 @@ entry:
   %byp = shl i32 %gy, 3
   %qx = add i32 %bxp, %lx
   %qy = add i32 %byp, %ly
-
-  %cfgp = getelementptr i8, ptr addrspace(4) %tbl, i64 544
-  %cfg = load <4 x i32>, ptr addrspace(4) %cfgp, align 16, !invariant.load !0
-  %xy = extractelement <4 x i32> %cfg, i32 2
-  %wh = extractelement <4 x i32> %cfg, i32 3
+  %prcfg = getelementptr i8, ptr addrspace(4) %tbl, i64 544
+  %rcfg = load <4 x i32>, ptr addrspace(4) %prcfg, align 16, !invariant.load !0
+  %xy = extractelement <4 x i32> %rcfg, i32 2
+  %wh = extractelement <4 x i32> %rcfg, i32 3
   %cols = and i32 %wh, 255
   %rows0 = lshr i32 %wh, 8
   %rows = and i32 %rows0, 255
   %pw = shl i32 %cols, 4
   %ph = shl i32 %rows, 4
-
-  %extra_p = getelementptr i8, ptr addrspace(4) %tbl, i64 560
-  %extra = load <4 x i32>, ptr addrspace(4) %extra_p, align 16, !invariant.load !0
-  %outw = extractelement <4 x i32> %extra, i32 0
-  %outh = extractelement <4 x i32> %extra, i32 1
-  %screenw = extractelement <4 x i32> %extra, i32 2
-  %screenh = extractelement <4 x i32> %extra, i32 3
-  %stepp = getelementptr i8, ptr addrspace(4) %tbl, i64 576
-  %step = load i32, ptr addrspace(4) %stepp, align 4, !invariant.load !0
-
-  %in_screen_x = icmp ult i32 %qx, %screenw
-  %in_screen_y = icmp ult i32 %qy, %screenh
-  %in_screen = and i1 %in_screen_x, %in_screen_y
-  br i1 %in_screen, label %screen, label %done
-
-screen:
-  %x0 = and i32 %xy, 4095
-  %y00 = lshr i32 %xy, 16
-  %y0 = and i32 %y00, 4095
-  %panel_x = sub i32 %qx, %x0
-  %panel_y = sub i32 %qy, %y0
-  %inside_x = icmp ult i32 %panel_x, %outw
-  %inside_y = icmp ult i32 %panel_y, %outh
-  %inside = and i1 %inside_x, %inside_y
-
-  %ptc = getelementptr i8, ptr addrspace(4) %tbl, i64 32
-  %tc = load <8 x i32>, ptr addrspace(4) %ptc, align 32, !invariant.load !0
-  %base = call <4 x float> @llvm.amdgcn.image.load.2d.v4f32.i32(i32 15, i32 %qx, i32 %qy, <8 x i32> %tc, i32 0, i32 0)
-  %s0 = extractelement <4 x float> %base, i32 0
-  %s1 = extractelement <4 x float> %base, i32 1
-  %s2 = extractelement <4 x float> %base, i32 2
-  %sa = extractelement <4 x float> %base, i32 3
-  %dim0 = fmul float %s0, 0x3FD0000000000000
-  %dim1 = fmul float %s1, 0x3FD0000000000000
-  %dim2 = fmul float %s2, 0x3FD0000000000000
-
-  br i1 %inside, label %sample, label %write_dim
-
-sample:
-  %sx0 = mul i32 %panel_x, %step
+  %ss0 = lshr i32 %xy, 12
+  %ss = and i32 %ss0, 15
+  %ss6 = shl i32 %ss, 6
+  %step = add i32 %ss6, 256
+  %sx0 = mul i32 %qx, %step
   %sx = lshr i32 %sx0, 8
-  %sy0 = mul i32 %panel_y, %step
+  %sy0 = mul i32 %qy, %step
   %sy = lshr i32 %sy0, 8
-  %sx_ok = icmp ult i32 %sx, %pw
-  %sy_ok = icmp ult i32 %sy, %ph
-  %src_ok = and i1 %sx_ok, %sy_ok
-  br i1 %src_ok, label %palette_index, label %write_dim
+  %inx = icmp ult i32 %sx, %pw
+  %iny = icmp ult i32 %sy, %ph
+  %in = and i1 %inx, %iny
+  br i1 %in, label %body, label %done
 
-palette_index:
+body:
   %pvp = getelementptr i8, ptr addrspace(4) %tbl, i64 512
   %vpal = load <4 x i32>, ptr addrspace(4) %pvp, align 16, !invariant.load !0
   %pvx = getelementptr i8, ptr addrspace(4) %tbl, i64 528
   %vpix = load <4 x i32>, ptr addrspace(4) %pvx, align 16, !invariant.load !0
+  ; palette index: byte (qy * pw + qx) of V#pixels
   %rowo = mul i32 %sy, %pw
   %idx = add i32 %rowo, %sx
   %dwo = and i32 %idx, -4
@@ -86,8 +55,8 @@ palette_index:
   %bsh = shl i32 %bsel, 3
   %pi0 = lshr i32 %dw, %bsh
   %pi = and i32 %pi0, 255
-  %transparent = icmp eq i32 %pi, 0
-  br i1 %transparent, label %write_dim, label %draw
+  %isz = icmp eq i32 %pi, 0
+  br i1 %isz, label %done, label %draw
 
 draw:
   %po = shl i32 %pi, 2
@@ -102,7 +71,7 @@ draw:
   %c1 = uitofp i32 %c1i to float
   %c2 = uitofp i32 %c2i to float
   %c3 = uitofp i32 %c3i to float
-  %r0 = fmul float %c0, 0x3F70101020000000
+  %r0 = fmul float %c0, 0x3F70101020000000 ; 1/255
   %r1 = fmul float %c1, 0x3F70101020000000
   %r2 = fmul float %c2, 0x3F70101020000000
   %pa = fmul float %c3, 0x3F70101020000000
@@ -111,38 +80,49 @@ draw:
   %af = uitofp i32 %au to float
   %ga = fmul float %af, 0x3F70101020000000
   %t = fmul float %pa, %ga
-  %d0 = fsub float %r0, %dim0
-  %d1 = fsub float %r1, %dim1
-  %d2 = fsub float %r2, %dim2
+  %x0 = and i32 %xy, 4095
+  %y00 = lshr i32 %xy, 16
+  %y0 = and i32 %y00, 4095
+  %x = add i32 %x0, %qx
+  %y = add i32 %y0, %qy
+  %ptc = getelementptr i8, ptr addrspace(4) %tbl, i64 32
+  %tc = load <8 x i32>, ptr addrspace(4) %ptc, align 32, !invariant.load !0
+  %cc0 = call <4 x float> @llvm.amdgcn.image.load.2d.v4f32.i32(i32 15, i32 %x, i32 %y, <8 x i32> %tc, i32 0, i32 0)
+  %s0 = extractelement <4 x float> %cc0, i32 0
+  %s1 = extractelement <4 x float> %cc0, i32 1
+  %s2 = extractelement <4 x float> %cc0, i32 2
+  %sa = extractelement <4 x float> %cc0, i32 3
+  %d0 = fsub float %r0, %s0
+  %d1 = fsub float %r1, %s1
+  %d2 = fsub float %r2, %s2
   %m0 = fmul float %d0, %t
   %m1 = fmul float %d1, %t
   %m2 = fmul float %d2, %t
-  %o0 = fadd float %dim0, %m0
-  %o1 = fadd float %dim1, %m1
-  %o2 = fadd float %dim2, %m2
+  %o0 = fadd float %s0, %m0
+  %o1 = fadd float %s1, %m1
+  %o2 = fadd float %s2, %m2
   %v0 = insertelement <4 x float> undef, float %o0, i32 0
   %v1 = insertelement <4 x float> %v0, float %o1, i32 1
   %v2 = insertelement <4 x float> %v1, float %o2, i32 2
-  %over = insertelement <4 x float> %v2, float %sa, i32 3
-  br label %write_color
+  %cc = insertelement <4 x float> %v2, float %sa, i32 3
+  %ofl = lshr i32 %wh, 24
+  %do_mid0 = and i32 %ofl, 1
+  %do_mid = icmp ne i32 %do_mid0, 0
+  br i1 %do_mid, label %w_mid, label %chk_cur
 
-write_dim:
-  %d0v = insertelement <4 x float> undef, float %dim0, i32 0
-  %d1v = insertelement <4 x float> %d0v, float %dim1, i32 1
-  %d2v = insertelement <4 x float> %d1v, float %dim2, i32 2
-  %dim = insertelement <4 x float> %d2v, float %sa, i32 3
-  br label %write_color
+w_mid:
+  %pto = getelementptr i8, ptr addrspace(4) %tbl, i64 64
+  %to = load <8 x i32>, ptr addrspace(4) %pto, align 32, !invariant.load !0
+  call void @llvm.amdgcn.image.store.2d.v4f32.i32(<4 x float> %cc, i32 15, i32 %x, i32 %y, <8 x i32> %to, i32 0, i32 0)
+  br label %chk_cur
 
-write_color:
-  %color = phi <4 x float> [ %over, %draw ], [ %dim, %write_dim ]
-  %flags0 = lshr i32 %wh, 24
-  %flags = and i32 %flags0, 255
-  %write_cur0 = and i32 %flags, 2
-  %write_cur = icmp ne i32 %write_cur0, 0
-  br i1 %write_cur, label %w_cur, label %done
+chk_cur:
+  %do_cur0 = and i32 %ofl, 2
+  %do_cur = icmp ne i32 %do_cur0, 0
+  br i1 %do_cur, label %w_cur, label %done
 
 w_cur:
-  call void @llvm.amdgcn.image.store.2d.v4f32.i32(<4 x float> %color, i32 15, i32 %qx, i32 %qy, <8 x i32> %tc, i32 0, i32 0)
+  call void @llvm.amdgcn.image.store.2d.v4f32.i32(<4 x float> %cc, i32 15, i32 %x, i32 %y, <8 x i32> %tc, i32 0, i32 0)
   br label %done
 
 done:
