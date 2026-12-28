@@ -12,3 +12,5 @@ int cotw_population_hook_install(void)
 void cotw_population_hook_remove(void)
 {
 }
+
+#endif /* COTW_ENABLE_UNVERIFIED_POPULATION_HOOK */
