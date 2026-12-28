@@ -6,8 +6,8 @@
 
 #include "menu_view.h"
 #include "osd8_shader.h"
-#include "overlay_gpu.h"
 #include "overlay_cmd.h"
+#include "overlay_gpu.h"
 #include "pad_worker.h"
 
 #define OVL_ALLOC_BYTES 0x1020000u
@@ -18,12 +18,6 @@
 #define OVL_SLOT_COUNT 8u
 #define OVL_SLOT_BYTES 0x1000u
 #define OVL_MARKER_OFFSET 0x800u
-#define OVL_MARKER_OFFSET 0x403000u
-#define OVL_ALLOC_BYTES 0x410000u
-#define OVL_BITMAP_BYTES 0x400000u
-#define OVL_TABLE_OFFSET 0x400000u
-#define OVL_SHADER_OFFSET 0x401000u
-#define OVL_DCB_OFFSET 0x402000u
 
 static uint8_t *g_overlay_memory;
 static long g_overlay_physical;
@@ -54,6 +48,8 @@ int cotw_overlay_gpu_init(void)
     memset(g_overlay_memory, 0, OVL_ALLOC_BYTES);
     memcpy(g_overlay_memory + OVL_SHADER_OFFSET, osd8_code,
            sizeof(osd8_code));
+    memset(g_overlay_slot_used, 0, sizeof(g_overlay_slot_used));
+    g_overlay_next_slot = 0;
     vov_init_size(g_overlay_memory, OVL_BITMAP_BYTES);
     __asm__ volatile("sfence" ::: "memory");
     g_overlay_ready = 1;
@@ -69,7 +65,7 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     unsigned width = 0, height = 0;
     uint8_t *table, *shader, *dcb;
     volatile uint64_t *marker;
-    uint32_t size = 0;
+    uint32_t size = 0, slot;
 
     if (!g_overlay_ready || !out_dcb || !out_size || !target)
         return 0;
@@ -80,17 +76,25 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
         width != VOV_W || height != VOV_MAX_H)
         return 0;
 
-    table = (uint8_t *)g_overlay_memory + OVL_TABLE_OFFSET;
-    shader = (uint8_t *)g_overlay_memory + OVL_SHADER_OFFSET;
-    dcb = (uint8_t *)g_overlay_memory + OVL_DCB_OFFSET;
-    marker = (volatile uint64_t *)(g_overlay_memory + OVL_MARKER_OFFSET);
+    slot = g_overlay_next_slot++ % OVL_SLOT_COUNT;
+    table = g_overlay_memory + OVL_TABLE_OFFSET +
+            (size_t)slot * OVL_SLOT_BYTES;
+    dcb = g_overlay_memory + OVL_DCB_OFFSET +
+          (size_t)slot * OVL_SLOT_BYTES;
+    marker = (volatile uint64_t *)(dcb + OVL_MARKER_OFFSET);
+
+    /* An EOP timestamp proves the previous DCB has stopped reading its table. */
+    if (g_overlay_slot_used[slot] && *marker == 0)
+        return 0;
     *marker = 0;
+    shader = g_overlay_memory + OVL_SHADER_OFFSET;
 
     if (!cotw_overlay_build_dcb(target, palette, pixels,
                                 (uint32_t *)table, (const uint32_t *)shader,
                                 marker, (uint32_t *)dcb, &size))
         return 0;
 
+    g_overlay_slot_used[slot] = 1;
     __asm__ volatile("sfence" ::: "memory");
     *out_dcb = dcb;
     *out_size = size;
@@ -101,6 +105,7 @@ void cotw_overlay_gpu_shutdown(void)
 {
     int busy = 0;
     if (!g_overlay_ready) return;
+
     for (unsigned waited = 0; waited < 2000; ++waited) {
         busy = 0;
         for (unsigned i = 0; i < OVL_SLOT_COUNT; ++i) {
@@ -114,6 +119,7 @@ void cotw_overlay_gpu_shutdown(void)
         if (!busy) break;
         sceKernelUsleep(1000);
     }
+
     g_overlay_ready = 0;
     if (busy) return; /* retain GPU-visible memory rather than free an in-flight DCB */
     (void)sceKernelMunmap(g_overlay_memory, OVL_ALLOC_BYTES);
