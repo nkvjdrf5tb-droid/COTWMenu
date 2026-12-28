@@ -11,7 +11,7 @@ _Static_assert(offsetof(cotw_animal_runtime, visual_variation_seed) == 0x10,
 _Static_assert(sizeof(cotw_animal_group_runtime) == 0x50, "group runtime layout");
 _Static_assert(offsetof(cotw_animal_group_runtime, animals) == 0x28,
                "group animals vector offset");
-_Static_assert(sizeof(cotw_animal_population_runtime) == 0xA0,
+_Static_assert(sizeof(cotw_animal_population_runtime) == 0xA8,
                "population runtime stride");
 _Static_assert(offsetof(cotw_animal_population_runtime, groups) == 0x08,
                "population groups vector offset");
