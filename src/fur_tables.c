@@ -2147,7 +2147,7 @@ int cotw_fur_make_rare_seed(uint32_t species_hash, uint8_t gender,
                             const char **out_variant)
 {
     const FurTable *table = table_for(species_hash, gender);
-    uint32_t begin[20], end[20], entry_index[20];
+    uint32_t begin[20], end[20];
     uint32_t range_count = 0, total_mantissas = 0, cumulative = 0;
     if (!table || !out_seed) return 0;
 
@@ -2164,7 +2164,6 @@ int cotw_fur_make_rare_seed(uint32_t species_hash, uint8_t gender,
             if (lo < hi) {
                 begin[range_count] = (uint32_t)lo;
                 end[range_count] = (uint32_t)hi;
-                entry_index[range_count] = i;
                 total_mantissas += (uint32_t)(hi - lo);
                 ++range_count;
             }
