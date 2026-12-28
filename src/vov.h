@@ -5,8 +5,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VOV_W        512u                 // panel width in px (multiple of 16)
-#define VOV_MAX_H    720u                 // max panel height in px
+#define VOV_W        1920u                 // panel width in px (multiple of 16)
+#define VOV_MAX_H    1072u                 // max panel height in px
 #define VOV_PIX_SZ   (VOV_W * VOV_MAX_H)  // one bitmap
 #define VOV_PAL_SZ   1024u                // 256 x BGRA8
 #define VOV_BUF_SZ   (VOV_PAL_SZ + VOV_PIX_SZ)
@@ -29,6 +29,7 @@ typedef struct {
     char title[40];       // game name (ASCII; anything else is skipped)
     unsigned out_fps_x10, game_fps_x10;
     int show_fps;             // 0 for game menus, 1 for FPS-oriented overlays
+    int full_screen;          // draw a dimmed full-screen background and center the menu
     int nrows, sel;
     VovRow rows[16];
     char status[40];      // small line under the big number (inert reason, toast); may be empty
