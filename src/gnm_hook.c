@@ -268,7 +268,8 @@ static int32_t gnm_submit_flip_hook(
     /* Only splice when the final DCB contains a validated flip packet.
      * The flip packet is moved after the overlay shader, never submitted
      * ahead of it. The game's DCB bytes themselves remain untouched. */
-    if (original && dcb_addresses && dcb_sizes && count > 0u && count <= 16u &&
+    if (original && flip_mode == 1u && dcb_addresses && dcb_sizes &&
+        count > 0u && count <= 16u &&
         cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan) &&
         scan.has_last_slot0 &&
         video_buffer_matches(&scan.last_slot0, display_index, video_handle)) {
