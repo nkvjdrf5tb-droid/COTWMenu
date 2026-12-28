@@ -27,6 +27,7 @@ typedef struct {
 
 typedef struct {
     char title[40];       // game name (ASCII; anything else is skipped)
+    char section[24];     // current menu page, shown as the large header
     unsigned out_fps_x10, game_fps_x10;
     int show_fps;             // 0 for game menus, 1 for FPS-oriented overlays
     int full_screen;          // draw a dimmed full-screen background and center the menu
