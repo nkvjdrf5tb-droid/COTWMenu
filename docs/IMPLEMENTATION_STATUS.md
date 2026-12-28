@@ -20,7 +20,7 @@
 - The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
 - No COTW 02.11 gameplay addresses or live animal/player/weapon data bindings have been verified.
-- Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. The candidate runtime structures and population deserializer RVA are unverified; the population hook is deliberately disabled and excluded from the SPRX.
+- Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. The candidate population layouts and deserializer RVA are statically reconstructed from the v02.11 EBOOT, but their relationship to the retained live population manager and spawn-time fur selection is not hardware-verified; the population hook is deliberately disabled and excluded from the SPRX.
 - Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
