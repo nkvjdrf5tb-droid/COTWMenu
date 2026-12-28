@@ -42,7 +42,7 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
             hook_rc = cotw_gnm_hook_install();
         if (hook_rc == 7)
             population_rc = cotw_population_hook_install();
-        cotw_pad_worker_set_rare_fur_hook_ready(population_rc == 1);
+        cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
         if (hook_rc != 7) {
             cotw_gnm_hook_remove();
             if (gpu_rc == 0)
