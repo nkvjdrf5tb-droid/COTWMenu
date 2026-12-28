@@ -16,6 +16,8 @@
 #define COTW_TARGET_VERSION "02.11"
 #define COTW_MAIN_IMAGE_SCAN_LIMIT (256u * 1024u * 1024u)
 #define COTW_MAX_GNM_IMPORTS 8u
+#define COTW_MAX_VIDEO_IMPORTS 8u
+#define COTW_MAX_VIDEO_BUFFERS 16u
 #define COTW_KERNEL_PROT_READ 0x01
 #define COTW_KERNEL_PROT_WRITE 0x02
 
@@ -31,8 +33,32 @@ static uintptr_t g_originals[COTW_MAX_GNM_IMPORTS];
 static size_t g_slot_count;
 static gnm_submit_flip_fn g_original_submit;
 static int32_t g_gnm_module = -1;
+typedef struct {
+    uint32_t format;
+    uint32_t tilingMode;
+    uint32_t aspectRatio;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pitchInPixel;
+    uint32_t option;
+    uint32_t reserved0;
+    uint64_t reserved1;
+} cotw_videoout_attr;
+
+typedef int32_t (*video_register_fn)(int32_t, int32_t, void *const *,
+                                     int32_t, const cotw_videoout_attr *);
+
 typedef int32_t (*pad_read_fn)(int32_t, OrbisPadData *);
 static pad_read_fn g_original_pad_read;
+static video_register_fn g_original_video_register;
+static int32_t g_video_module = -1;
+static uintptr_t *g_video_slots[COTW_MAX_VIDEO_IMPORTS];
+static uintptr_t g_video_originals[COTW_MAX_VIDEO_IMPORTS];
+static size_t g_video_slot_count;
+static uintptr_t g_video_buffers[COTW_MAX_VIDEO_BUFFERS];
+static uint32_t g_video_buffer_count;
+static int32_t g_video_handle = -1;
+static cotw_videoout_attr g_video_attr;
 static OrbisPthreadMutex g_target_mutex;
 static int g_target_mutex_ready;
 static int g_hook_installed;
@@ -147,6 +173,69 @@ static int32_t pad_read_hook(int32_t handle, OrbisPadData *data)
     return result;
 }
 
+
+static int32_t video_register_hook(int32_t handle, int32_t start_index,
+                                   void *const *addresses, int32_t buffer_count,
+                                   const cotw_videoout_attr *attr)
+{
+    video_register_fn original = g_original_video_register;
+    __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    int32_t result = original
+        ? original(handle, start_index, addresses, buffer_count, attr) : -1;
+
+    if (result == 0 && addresses && attr && start_index >= 0 &&
+        buffer_count > 0 && buffer_count <= (int32_t)COTW_MAX_VIDEO_BUFFERS &&
+        start_index + buffer_count <= (int32_t)COTW_MAX_VIDEO_BUFFERS &&
+        g_target_mutex_ready) {
+        (void)scePthreadMutexLock(&g_target_mutex);
+        if (start_index == 0) {
+            memset(g_video_buffers, 0, sizeof(g_video_buffers));
+            g_video_buffer_count = 0;
+        }
+        for (int32_t i = 0; i < buffer_count; ++i)
+            g_video_buffers[start_index + i] = (uintptr_t)addresses[i];
+        if ((uint32_t)(start_index + buffer_count) > g_video_buffer_count)
+            g_video_buffer_count = (uint32_t)(start_index + buffer_count);
+        g_video_handle = handle;
+        g_video_attr = *attr;
+        (void)scePthreadMutexUnlock(&g_target_mutex);
+    }
+
+    __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    return result;
+}
+
+static int video_buffer_matches(const cotw_pm4_target *target,
+                                uint32_t display_index, uint32_t video_handle)
+{
+    int match = 0;
+    uint32_t expected_format = 0;
+    uint32_t expected_tile = 0;
+
+    if (!target || !g_target_mutex_ready) return 0;
+    (void)scePthreadMutexLock(&g_target_mutex);
+    if (g_video_attr.format == 0x80000000u)
+        expected_format = 10u;
+    else if (g_video_attr.format == 0x88000000u)
+        expected_format = 9u;
+    expected_tile = g_video_attr.tilingMode == 0u ? 10u : 8u;
+
+    if (video_handle == (uint32_t)g_video_handle &&
+        display_index < g_video_buffer_count &&
+        g_video_buffers[display_index] == target->base_address &&
+        g_video_attr.width <= target->width &&
+        g_video_attr.pitchInPixel == target->width &&
+        g_video_attr.height <= target->height &&
+        target->height - g_video_attr.height <= 16u &&
+        expected_format != 0u &&
+        ((target->regs[4] >> 2) & 0x1Fu) == expected_format &&
+        (target->regs[5] & 0x1Fu) == expected_tile)
+        match = 1;
+
+    (void)scePthreadMutexUnlock(&g_target_mutex);
+    return match;
+}
+
 static int32_t gnm_submit_flip_hook(
     uint32_t count, void **dcb_addresses, uint32_t *dcb_sizes,
     void **ccb_addresses, uint32_t *ccb_sizes, uint32_t video_handle,
@@ -173,7 +262,8 @@ static int32_t gnm_submit_flip_hook(
      * ahead of it. The game's DCB bytes themselves remain untouched. */
     if (original && dcb_addresses && dcb_sizes && count > 0u && count <= 16u &&
         cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan) &&
-        scan.has_last_slot0) {
+        scan.has_last_slot0 &&
+        video_buffer_matches(&scan.last_slot0, display_index, video_handle)) {
         uint32_t tail_offset = 0, tail_dwords = 0;
         uint32_t last = count - 1u;
         if ((dcb_sizes[last] & 3u) == 0u &&
