@@ -12,13 +12,13 @@ The 23 supplied `animal_population_N` files share a common ADF schema. Seven con
 - `AnimalData_5`: 32-byte animal record.
 - Animal fields: gender byte +0, weight float +4, score float +8, feature-modifier byte +12, scripted byte +13, visual-variation seed +16, ID +20, and map position +24.
 
-All 22,960 animal records across the seven populated exports have a zero feature-modifier byte. These exports therefore do not demonstrate the meaning of any feature-modifier bit and contain no positive Great One examples for local validation.
+All 26,960 animal records across the seven populated exports have a zero feature-modifier byte. These exports therefore do not demonstrate the meaning of any feature-modifier bit and contain no positive Great One examples for local validation.
 
 ## External format findings (not independently validated on PS4 02.11)
 
 Community research projects report that bit 0 of `FeatureModifiers` represents the Great One flag and that changing this bit in an existing 32-byte record is a same-size population edit. A separate read-only tracker describes the field as containing Great One/scripted flags. Treat this as a strong research lead, not a verified runtime feature for this plugin.
 
-The same research reports that `VisualVariationSeed` determines fur appearance, but the seed-to-fur calculation is performed in the executable and is not known. Community-maintained seed tables can provide known seeds for specific species/sex/fur combinations, but must be checked against the target version before use.
+The MIT-licensed Waypoint project documents a deterministic fur draw recovered by disassembling AnimalPopulationScanner.exe: one MSVC LCG step (`seed * 0x343FD + 0x269EC3`), 15-bit mantissa extraction, then a weighted lookup by species and gender. Its 127-species table and hash mapping are included in `src/fur_tables.c` with attribution. The lookup is suitable for seed prediction, but the vendor scanner is not the PS4 game executable; confirm table compatibility with CUSA08661 02.11 before using a predicted seed to mutate live state.
 
 ## Implementation constraints
 
