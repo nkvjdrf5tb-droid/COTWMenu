@@ -20,9 +20,21 @@ Community research projects report that bit 0 of `FeatureModifiers` represents t
 
 The MIT-licensed Waypoint project documents a deterministic fur draw recovered by disassembling AnimalPopulationScanner.exe: one MSVC LCG step (`seed * 0x343FD + 0x269EC3`), 15-bit mantissa extraction, then a weighted lookup by species and gender. Its 127-species table and hash mapping are included in `src/fur_tables.c` with attribution. The lookup is suitable for seed prediction, but the vendor scanner is not the PS4 game executable; confirm table compatibility with CUSA08661 02.11 before using a predicted seed to mutate live state.
 
-## Candidate live runtime mirrors (not verified)
+## Runtime layout from static v02.11 EBOOT disassembly
 
-`src/population_data.h` defines candidate C++ vector and animal/group/population/reserve layouts so the rare-fur helper can be host-tested. The vector mirrors assume the common 0x20-byte allocator/begin/end/capacity representation. The candidate group, population, and reserve sizes are hypotheses from reverse-engineering leads; they have not been confirmed against the PS4 CUSA08661 02.11 process. The helper is deliberately not called by plugin startup or the menu until a live reserve pointer and every structure offset are validated.
+The version-matched EBOOT contains a type-hash dispatcher branch for reserve root
+hash `0x480C5171` that calls the reserve deserializer at RVA `0x00118F790`
+from callsite RVA `0x001099C14`. The deserializer's output loops and field writes
+statically establish a 0x20-byte allocator/begin/end/capacity vector, a 0x50-byte
+group stride, a 0xA0-byte population stride, and a 0x20-byte animal stride. The
+animal copy includes `VisualVariationSeed` at +0x10. These facts are version-matched
+static disassembly, not runtime instrumentation.
+
+`src/population_data.h` mirrors those statically reconstructed output layouts so
+the transformer can be host-tested. The function hook remains deliberately
+disabled and excluded from the SPRX: we have not confirmed on hardware that this
+deserialized object is the retained live population manager data consumed by the
+spawn system, nor that changing the seed at this point changes the spawned animal.
 
 The pure transformer has one path: ordinary rare-fur preference changes only animals with zero feature modifiers and no scripted flag. It is host-tested against synthetic records only. Because the candidate runtime layouts are not yet validated on PS4 02.11, the helper is not called by plugin startup or the menu.
 
