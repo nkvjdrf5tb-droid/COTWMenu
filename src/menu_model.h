@@ -8,8 +8,8 @@
 extern "C" {
 #endif
 
-#define COTW_MENU_TITLE_MAX 32
 #define COTW_MENU_PAGE_COUNT 4
+#define COTW_MENU_MAX_ENTRIES 4
 
 typedef enum {
     COTW_PAGE_ANIMALS = 0,
@@ -26,6 +26,7 @@ typedef enum {
 
 typedef enum {
     COTW_INPUT_NONE = 0,
+    COTW_INPUT_MENU_TOGGLE,
     COTW_INPUT_UP,
     COTW_INPUT_DOWN,
     COTW_INPUT_LEFT,
@@ -39,8 +40,8 @@ typedef enum {
 typedef struct {
     const char *label;
     cotw_entry_kind kind;
-    int enabled;
-    int available;
+    uint8_t default_value;
+    uint8_t available;
 } cotw_menu_entry;
 
 typedef struct {
@@ -54,20 +55,16 @@ typedef struct {
     uint8_t selected;
     uint8_t visible;
     uint8_t reserved;
+    uint8_t toggles[COTW_MENU_PAGE_COUNT][COTW_MENU_MAX_ENTRIES];
     uint32_t revision;
 } cotw_menu_state;
 
-/* Initializes a closed menu on the Animals page. */
 void cotw_menu_init(cotw_menu_state *state);
-
-/* Applies one abstract input event. Returns nonzero if state changed. */
 int cotw_menu_input(cotw_menu_state *state, cotw_input input);
-
-/* Read-only page metadata for the renderer. */
 const cotw_menu_page *cotw_menu_get_page(uint8_t page);
-
-/* Current entry, or NULL when the page has no entries. */
 const cotw_menu_entry *cotw_menu_get_selected(const cotw_menu_state *state);
+int cotw_menu_get_toggle(const cotw_menu_state *state, uint8_t page,
+                         uint8_t entry);
 
 #ifdef __cplusplus
 }
