@@ -187,12 +187,19 @@ int cotw_gnm_hook_install(void)
         uintptr_t current = __atomic_load_n(found[i], __ATOMIC_ACQUIRE);
         if (!current || current == (uintptr_t)gnm_submit_flip_hook)
             continue;
-        if (!first_original) first_original = current;
+        if (!first_original) {
+            first_original = current;
+            g_original_submit = (gnm_submit_flip_fn)first_original;
+        }
         if (current != first_original) continue;
 
         uintptr_t original = 0;
         if (patch_pointer(found[i], (uintptr_t)gnm_submit_flip_hook,
                           &original) == 0) {
+            if (original != first_original) {
+                (void)restore_pointer(found[i], original);
+                continue;
+            }
             g_slots[patched] = found[i];
             g_originals[patched] = original;
             patched++;
@@ -200,13 +207,13 @@ int cotw_gnm_hook_install(void)
     }
 
     if (!patched) {
+        g_original_submit = 0;
         (void)scePthreadMutexDestroy(&g_target_mutex);
         g_target_mutex_ready = 0;
         return -4;
     }
 
     g_slot_count = patched;
-    g_original_submit = (gnm_submit_flip_fn)first_original;
     g_hook_installed = 1;
     return (int)patched;
 }
