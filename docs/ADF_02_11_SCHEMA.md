@@ -75,3 +75,38 @@ The ADF v4 grammar and save-container layout were independently documented in th
 MIT-licensed `hakkitoudouble/waypoint` project. Its parser and data tables are not
 bundled here; this note records only the structure needed for version-specific
 reverse-engineering.
+
+
+## Runtime layout recovered from the v02.11 EBOOT
+
+The EBOOT's ADF type-hash dispatcher compares reserve root hash
+`0x480C5171` and calls the reserve deserializer at RVA `0x00118F790`.
+The callsite is RVA `0x001099C14`. The implementation verifies both byte
+signatures and the exact title/version before installing its detour.
+
+The deserializer output uses a 32-byte game vector:
+`allocator, begin, end, capacity`. The element pointer is at vector offset +8.
+
+Runtime structures recovered from the deserializer:
+
+- Reserve root: populations vector at +0x08, hunting-pressure vector at +0x28,
+  reserve seed at +0x48, atypicals cooldown at +0x4C.
+- Population record: 0xA0-byte stride; species hash at +0x00, groups vector at
+  +0x08, repopulate-data vector at +0x28, initial score at +0x48, initial count
+  at +0x4C, revision at +0x50, group-to-warren vector at +0x58, replenishment
+  skip counter at +0x78, conditions vector at +0x80.
+- Group record: 0x50-byte stride; need-zone vector at +0x08, animal vector at
+  +0x28, group ID at +0x48.
+- Animal record: 0x20-byte stride. The deserializer copies its fields into the
+  runtime record with the same offsets as the serialized record; the seed remains
+  at +0x10.
+
+The rare-fur load hook uses these runtime layouts only after the version-specific
+callsite and function prologue match. It changes only `VisualVariationSeed` for
+non-scripted, non-feature-modified animals whose current fur is not already rare.
+It leaves population counts, species hashes, weights, scores, IDs, and Great One
+state untouched.
+
+This is static EBOOT analysis and a code implementation, not PS4 hardware
+validation. The hook must still be validated in-game before claiming that the
+game consumes the modified seed for its spawned animal appearance.
