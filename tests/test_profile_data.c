@@ -3,6 +3,14 @@
 #include <string.h>
 #include "profile_data.h"
 
+_Static_assert(COTW_PROFILE_LEVEL_OFFSET == 0x0Cu, "level offset");
+_Static_assert(COTW_PROFILE_EXPERIENCE_OFFSET == 0x10u, "XP offset");
+_Static_assert(COTW_PROFILE_SKILL_POINTS_OFFSET == 0x14u, "skill points offset");
+_Static_assert(COTW_PROFILE_PERK_POINTS_OFFSET == 0x18u, "perk points offset");
+_Static_assert(COTW_PROFILE_MONEY_OFFSET == 0x9Cu, "cash offset");
+_Static_assert(COTW_PROFILE_WEAPON_LEVEL_OFFSET == 0xA0u, "weapon level offset");
+_Static_assert(COTW_PROFILE_WEAPON_SCORE_OFFSET == 0xB0u, "weapon score offset");
+
 int main(void)
 {
     uint8_t profile[COTW_PROFILE_MIN_BYTES];
