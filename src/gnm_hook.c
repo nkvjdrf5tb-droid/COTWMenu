@@ -214,12 +214,13 @@ static int video_buffer_matches(const cotw_pm4_target *target,
 
     if (!target || !g_target_mutex_ready) return 0;
     (void)scePthreadMutexLock(&g_target_mutex);
-    /* OpenOrbis VideoOut.h defines A8B8G8R8_SRGB as 0x80002200.
-     * Match complete documented pixel-format values; don't accept a
-     * broad high-byte mask that could alias an unrelated scanout format. */
-    if (g_video_attr.format == 0x80002200u)
+    /* Known PS4 VideoOut scanout formats: A8B8G8R8_SRGB (0x80002200),
+     * A8R8G8B8_SRGB (0x80000000), and A2R10G10B10_SRGB (0x88000000).
+     * Match exact values; don't accept a broad mask that could alias another format. */
+    if (g_video_attr.format == 0x80002200u ||
+        g_video_attr.format == 0x80000000u)
         expected_format = 10u;
-    else if (g_video_attr.format == 0x88002200u)
+    else if (g_video_attr.format == 0x88000000u)
         expected_format = 9u;
     expected_tile = g_video_attr.tilingMode == 0u ? 10u : 8u;
 
