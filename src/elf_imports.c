@@ -209,14 +209,16 @@ size_t cotw_elf_find_import_slots(void *image_base, size_t image_size,
     }
     for (uint16_t i = 0; i < eh->e_phnum; ++i) {
         if (ph[i].p_type == PT_DYNAMIC) {
+            size_t dyn_bytes = ph[i].p_filesz
+                ? (size_t)ph[i].p_filesz : (size_t)ph[i].p_memsz;
             uintptr_t address = scan.is_sce
                 ? image_offset(&scan, ph[i].p_offset)
                 : resolve_vaddr(&scan, ph[i].p_vaddr);
-            if (!address || ph[i].p_filesz < sizeof(Elf64_Dyn) ||
-                !checked_range(&scan, address, (size_t)ph[i].p_filesz))
+            if (!address || dyn_bytes < sizeof(Elf64_Dyn) ||
+                !checked_range(&scan, address, dyn_bytes))
                 return 0;
             dyn = (const Elf64_Dyn *)address;
-            dyn_count = (size_t)ph[i].p_filesz / sizeof(Elf64_Dyn);
+            dyn_count = dyn_bytes / sizeof(Elf64_Dyn);
             break;
         }
     }
