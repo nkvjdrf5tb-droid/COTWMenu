@@ -27,11 +27,6 @@ jobs:
       - name: Checkout COTWMenu
         uses: actions/checkout@v4
 
-      - name: Test menu state model (host)
-        run: |
-          cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c tests/test_menu_model.c -o /tmp/test_menu_model
-          /tmp/test_menu_model
-
       - name: Install LLVM tools
         run: |
           sudo apt-get update
@@ -43,6 +38,13 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/toolchain"
           tar -xzf /tmp/openorbis-toolchain.tar.gz -C "$GITHUB_WORKSPACE/toolchain"
           echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/toolchain/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+
+      - name: Test menu model and controller input (host)
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c tests/test_menu_model.c -o /tmp/test_menu_model
+          /tmp/test_menu_model
+          cc -std=c11 -Wall -Wextra -Werror -I"$OO_PS4_TOOLCHAIN/include" -Isrc src/menu_model.c src/pad_input.c tests/test_pad_input.c -o /tmp/test_pad_input
+          /tmp/test_pad_input
 
       - name: Fetch GoldHEN Plugin SDK
         run: git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$RUNNER_TEMP/GoldHEN_Plugins_SDK"
