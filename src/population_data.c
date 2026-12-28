@@ -79,9 +79,6 @@ size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve)
                 if (animals[a].feature_modifiers != 0u ||
                     animals[a].is_scripted != 0u)
                     continue;
-                /* Great Ones and scripted animals use a separate variation path. */
-                if ((animals[a].feature_modifiers & 1u) || animals[a].is_scripted)
-                    continue;
                 if (cotw_fur_draw(population->name_hash_id, animals[a].gender,
                                   animals[a].visual_variation_seed,
                                   &variant, &weight, &total) &&
