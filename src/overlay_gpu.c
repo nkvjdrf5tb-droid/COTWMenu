@@ -72,11 +72,9 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     if (cotw_pad_worker_snapshot(&state) != 0 ||
         !cotw_menu_build_view(&state, &view))
         return 0;
-    if (!vov_menu(&view, &palette, &pixels, &width, &height) ||
-        width != VOV_W || height != VOV_MAX_H)
-        return 0;
 
-    slot = g_overlay_next_slot++ % OVL_SLOT_COUNT;
+    slot = __atomic_fetch_add(&g_overlay_next_slot, 1u, __ATOMIC_RELAXED) %
+           OVL_SLOT_COUNT;
     table = g_overlay_memory + OVL_TABLE_OFFSET +
             (size_t)slot * OVL_SLOT_BYTES;
     dcb = g_overlay_memory + OVL_DCB_OFFSET +
@@ -84,8 +82,16 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     marker = (volatile uint64_t *)(dcb + OVL_MARKER_OFFSET);
 
     /* An EOP timestamp proves the previous DCB has stopped reading its table. */
-    if (g_overlay_slot_used[slot] && *marker == 0)
+    if (__atomic_load_n(&g_overlay_slot_used[slot], __ATOMIC_ACQUIRE) &&
+        *marker == 0)
         return 0;
+    __atomic_store_n(&g_overlay_slot_used[slot], 1, __ATOMIC_RELEASE);
+
+    if (!vov_menu(&view, &palette, &pixels, &width, &height) ||
+        width != VOV_W || height != VOV_MAX_H) {
+        __atomic_store_n(&g_overlay_slot_used[slot], 0, __ATOMIC_RELEASE);
+        return 0;
+    }
     shader = g_overlay_memory + OVL_SHADER_OFFSET;
 
     if (!cotw_overlay_build_dcb(target, palette, pixels,
@@ -94,7 +100,7 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
         return 0;
 
     *marker = 0;
-    g_overlay_slot_used[slot] = 1;
+    __atomic_store_n(&g_overlay_slot_used[slot], 1, __ATOMIC_RELEASE);
     __asm__ volatile("sfence" ::: "memory");
     *out_dcb = dcb;
     *out_size = size;
@@ -111,7 +117,7 @@ void cotw_overlay_gpu_cancel(void *dcb)
             volatile uint64_t *marker =
                 (volatile uint64_t *)((uint8_t *)slot_dcb + OVL_MARKER_OFFSET);
             *marker = 0;
-            g_overlay_slot_used[i] = 0;
+            __atomic_store_n(&g_overlay_slot_used[i], 0, __ATOMIC_RELEASE);
             return;
         }
     }
@@ -125,7 +131,7 @@ void cotw_overlay_gpu_shutdown(void)
     for (unsigned waited = 0; waited < 2000; ++waited) {
         busy = 0;
         for (unsigned i = 0; i < OVL_SLOT_COUNT; ++i) {
-            if (g_overlay_slot_used[i]) {
+            if (__atomic_load_n(&g_overlay_slot_used[i], __ATOMIC_ACQUIRE)) {
                 volatile uint64_t *marker =
                     (volatile uint64_t *)(g_overlay_memory + OVL_DCB_OFFSET +
                     (size_t)i * OVL_SLOT_BYTES + OVL_MARKER_OFFSET);
