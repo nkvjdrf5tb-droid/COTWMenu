@@ -183,7 +183,7 @@ void cotw_pad_worker_set_hook_active(int active)
         (void)scePthreadMutexUnlock(&g_menu_mutex);
 }
 
-void cotw_pad_worker_set_rare_fur_hook_ready(int ready)
+void cotw_pad_worker_set_animal_hook_ready(int ready)
 {
     if (!g_menu_mutex_ready)
         return;
