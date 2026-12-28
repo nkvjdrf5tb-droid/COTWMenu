@@ -5,7 +5,7 @@ PS4 plugin project for **theHunter: Call of the Wild**.
 - Target title ID: `CUSA08661`
 - Target game version: `02.11`
 - Console environment: PS4 14.05 / GoldHEN 2.4b19.x
-- Intended plugin filename: `COTWMenu.sprx`
+- Intended plugin filename: `COTWMenu.prx`
 
 ## Current implementation
 
