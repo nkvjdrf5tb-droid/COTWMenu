@@ -23,3 +23,14 @@ uint32_t cotw_profile_add_u32(void *profile, uint32_t offset, uint32_t amount)
     cotw_profile_write_u32(profile, offset, next);
     return next;
 }
+
+uint32_t cotw_profile_raise_to_minimum(void *profile, uint32_t offset,
+                                       uint32_t target)
+{
+    uint32_t current = cotw_profile_read_u32(profile, offset);
+    if (current < target) {
+        cotw_profile_write_u32(profile, offset, target);
+        return target;
+    }
+    return current;
+}
