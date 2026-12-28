@@ -87,6 +87,12 @@ int main(void)
     assert(animals[4].feature_modifiers == 2u);
     assert(cotw_population_mark_great_one_wolf_checked(&reserve, 0, 0) == 0u);
 
+    for (size_t i = 0; i < 5; ++i) {
+        animals[i].feature_modifiers = 0u;
+        animals[i].gender = 2u;
+    }
+    assert(cotw_population_mark_great_one_wolf_checked(&reserve, 0, 0) == 0u);
+
     for (size_t i = 0; i < 5; ++i)
         animals[i].feature_modifiers = 0u;
     assert(cotw_population_mark_great_one_wolf_checked(
