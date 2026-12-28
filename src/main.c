@@ -63,6 +63,7 @@ int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
+    cotw_population_hook_remove();
     cotw_gnm_hook_remove();
     cotw_overlay_gpu_shutdown();
     cotw_pad_worker_stop();
@@ -83,6 +84,7 @@ int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
 {
     (void)argc;
     (void)args;
+    cotw_population_hook_remove();
     cotw_gnm_hook_remove();
     cotw_overlay_gpu_shutdown();
     cotw_pad_worker_stop();
