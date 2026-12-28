@@ -77,6 +77,7 @@ int main(void)
     assert(found == 0);
     /* ET_EXEC relocation pointers are absolute virtual addresses. */
     {
+        eh->e_ident[EI_CLASS] = ELFCLASS64;
         eh->e_type = ET_EXEC;
         ph->p_vaddr = (uintptr_t)dyn;
         dyn[0].d_un.d_ptr = (uintptr_t)sym;
