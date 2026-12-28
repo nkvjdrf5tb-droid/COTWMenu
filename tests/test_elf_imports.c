@@ -80,7 +80,7 @@ int main(void)
     /* Retail SCE executable: NIDs are encoded as NID#module#library and
      * DT_SCE_* table offsets are relative to PT_SCE_DYNLIBDATA. */
     {
-        uint8_t sce_image[8192];
+        uint8_t sce_image[0x6000];
         Elf64_Ehdr *se = (Elf64_Ehdr *)sce_image;
         Elf64_Phdr *sp = (Elf64_Phdr *)(sce_image + 64);
         Elf64_Dyn *sd = (Elf64_Dyn *)(sce_image + 256);
