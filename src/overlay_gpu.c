@@ -29,6 +29,16 @@ static uint32_t g_overlay_next_slot;
 static uint8_t g_overlay_slot_used[OVL_SLOT_COUNT];
 static volatile uint32_t g_overlay_prepare_lock;
 
+static void cache_writeback_invalidate(const void *address, size_t bytes)
+{
+    uintptr_t line = (uintptr_t)address & ~(uintptr_t)63u;
+    uintptr_t end = ((uintptr_t)address + bytes + 63u) & ~(uintptr_t)63u;
+    for (; line < end; line += 64u)
+        __asm__ volatile("clflush (%0)" : : "r"(line) : "memory");
+    __asm__ volatile("mfence" : : : "memory");
+}
+
+
 int cotw_overlay_gpu_init(void)
 {
     int32_t rc;
@@ -52,6 +62,8 @@ int cotw_overlay_gpu_init(void)
     memset(g_overlay_memory, 0, OVL_ALLOC_BYTES);
     memcpy(g_overlay_memory + OVL_SHADER_OFFSET, osd8_code,
            sizeof(osd8_code));
+    cache_writeback_invalidate(g_overlay_memory + OVL_SHADER_OFFSET,
+                               sizeof(osd8_code));
     memset(g_overlay_slot_used, 0, sizeof(g_overlay_slot_used));
     g_overlay_next_slot = 0;
     vov_init_size(g_overlay_memory, OVL_BITMAP_BYTES);
@@ -90,6 +102,7 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     marker = (volatile uint64_t *)(dcb + OVL_MARKER_OFFSET);
 
     /* An EOP timestamp proves the previous DCB has stopped reading its table. */
+    cache_writeback_invalidate((const void *)marker, sizeof(*marker));
     if (__atomic_load_n(&g_overlay_slot_used[slot], __ATOMIC_ACQUIRE) &&
         *marker == 0)
         goto done;
@@ -104,7 +117,12 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
                                 marker, (uint32_t *)dcb, &size))
         goto done;
 
+    cache_writeback_invalidate(palette, VOV_PAL_SZ);
+    cache_writeback_invalidate(pixels, (size_t)width * height);
+    cache_writeback_invalidate(table, 0x230u);
+    cache_writeback_invalidate(dcb, size);
     *marker = 0;
+    cache_writeback_invalidate((const void *)marker, sizeof(*marker));
     __atomic_store_n(&g_overlay_slot_used[slot], 1, __ATOMIC_RELEASE);
     __asm__ volatile("sfence" ::: "memory");
     *out_dcb = dcb;
@@ -126,6 +144,7 @@ void cotw_overlay_gpu_cancel(void *dcb)
             volatile uint64_t *marker =
                 (volatile uint64_t *)((uint8_t *)slot_dcb + OVL_MARKER_OFFSET);
             *marker = 0;
+            cache_writeback_invalidate((const void *)marker, sizeof(*marker));
             __atomic_store_n(&g_overlay_slot_used[i], 0, __ATOMIC_RELEASE);
             return;
         }
@@ -144,6 +163,7 @@ void cotw_overlay_gpu_shutdown(void)
                 volatile uint64_t *marker =
                     (volatile uint64_t *)(g_overlay_memory + OVL_DCB_OFFSET +
                     (size_t)i * OVL_SLOT_BYTES + OVL_MARKER_OFFSET);
+                cache_writeback_invalidate((const void *)marker, sizeof(*marker));
                 if (*marker == 0) { busy = 1; break; }
             }
         }
@@ -176,7 +196,7 @@ int cotw_overlay_gpu_append_tail(void *dcb, uint32_t *size,
                 return 0;
             memcpy(slot_dcb + *size, tail, tail_bytes);
             *size += tail_bytes;
-            __asm__ volatile("sfence" ::: "memory");
+            cache_writeback_invalidate(slot_dcb, *size);
             return 1;
         }
     }
