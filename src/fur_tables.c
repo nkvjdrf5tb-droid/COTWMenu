@@ -1685,26 +1685,6 @@ static const FurVariant g_variants[] = {
     {"White", 200u},
     {"Light Grey", 27900u},
 };
-typedef struct { const char *name; uint32_t weight; } GreatOneFurVariant;
-typedef struct {
-    uint32_t hash;
-    uint8_t gender;
-    uint8_t count;
-    uint16_t reserved;
-    uint32_t total;
-    uint32_t first;
-} GreatOneFurTable;
-
-/* The Grey Wolf Great One table is separate from ordinary Grey Wolf furs. */
-static const GreatOneFurVariant g_great_one_variants[] = {
-    {"Frostbite", 25u}, {"Vanguard", 25u}, {"Gravehide", 25u},
-    {"Dawnbreak", 25u}, {"Scarborne", 25u}, {"Hollow", 25u},
-    {"Battlethorn", 25u}, {"Twinsoul", 25u}, {"Razorwind", 25u}
-};
-static const GreatOneFurTable g_great_one_tables[] = {
-    {0xD15DFA04u, 1u, 9u, 0u, 225u, 0u}
-};
-
 static const FurTable g_tables[] = {
     {"???", 1u, 6u, 0u, 150u, 0u},
     {"???", 2u, 6u, 0u, 150u, 6u},
@@ -2236,47 +2216,3 @@ int cotw_fur_find_variant_seed(uint32_t species_hash, uint8_t gender,
     return 0;
 }
 
-int cotw_fur_draw_great_one(uint32_t species_hash, uint8_t gender,
-                            uint32_t seed, const char **out_variant,
-                            uint32_t *out_weight, uint32_t *out_total)
-{
-    uint32_t roll, cumulative = 0;
-    const GreatOneFurTable *table = 0;
-    for (size_t i = 0; i < sizeof(g_great_one_tables) / sizeof(g_great_one_tables[0]); ++i) {
-        if (g_great_one_tables[i].hash == species_hash &&
-            g_great_one_tables[i].gender == gender) {
-            table = &g_great_one_tables[i];
-            break;
-        }
-    }
-    if (!table || !table->total) return 0;
-    roll = cotw_fur_roll(seed, table->total);
-    for (uint32_t i = 0; i < table->count; ++i) {
-        const GreatOneFurVariant *entry = &g_great_one_variants[table->first + i];
-        cumulative += entry->weight;
-        if (roll < cumulative) {
-            if (out_variant) *out_variant = entry->name;
-            if (out_weight) *out_weight = entry->weight;
-            if (out_total) *out_total = table->total;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int cotw_fur_find_great_one_variant_seed(uint32_t species_hash, uint8_t gender,
-                                         const char *variant, uint32_t start_seed,
-                                         uint32_t max_attempts, uint32_t *out_seed)
-{
-    uint32_t seed = start_seed;
-    if (!variant || !out_seed || !max_attempts) return 0;
-    for (uint32_t i = 0; i < max_attempts; ++i, ++seed) {
-        const char *name = 0;
-        if (cotw_fur_draw_great_one(species_hash, gender, seed, &name, 0, 0) &&
-            strcmp(name, variant) == 0) {
-            *out_seed = seed;
-            return 1;
-        }
-    }
-    return 0;
-}
