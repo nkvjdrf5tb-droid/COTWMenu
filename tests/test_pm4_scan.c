@@ -105,23 +105,24 @@ int main(void)
 
     assert(cotw_pm4_scan(dcbs, sizes, 0, readable, 0, &result) == 0);
 
-    /* The overlay must be inserted before the final flip packet. */
+    /* The retail GNM PrepareFlip packet is the final 64 dwords of the last DCB. */
     {
-        uint32_t flip_dcb[33] = {0};
+        uint32_t flip_dcb[65] = {0};
         uint32_t tail_offset = 0, tail_dwords = 0;
-        flip_dcb[0] = 0x80000000u; /* Type-2 NOP */
-        flip_dcb[1] = 0xC01E1000u; /* Type-3 opcode 0x10, 32 dwords */
-        flip_dcb[2] = 0x68750700u;
-        assert(cotw_pm4_find_flip_tail(flip_dcb, 33,
+        flip_dcb[0] = 0x80000000u; /* Type-2 NOP before the packet */
+        flip_dcb[1] = 0xC03E1000u; /* Validated 64-dword PrepareFlip header */
+        flip_dcb[2] = 0x68750777u; /* Validated flip marker */
+        assert(cotw_pm4_find_flip_tail(flip_dcb, 65,
                                       &tail_offset, &tail_dwords) == 1);
         assert(tail_offset == 1);
-        assert(tail_dwords == 32);
+        assert(tail_dwords == 64);
 
-        flip_dcb[2] = 0;
-        assert(cotw_pm4_find_flip_tail(flip_dcb, 33,
+        flip_dcb[2] = 0x68750700u; /* Unknown marker */
+        assert(cotw_pm4_find_flip_tail(flip_dcb, 65,
                                       &tail_offset, &tail_dwords) == 0);
-        flip_dcb[1] = 0x40000000u; /* Unsupported Type-1 packet */
-        assert(cotw_pm4_find_flip_tail(flip_dcb, 33,
+        flip_dcb[2] = 0x68750778u;
+        flip_dcb[1] = 0xC01E1000u; /* Wrong packet size */
+        assert(cotw_pm4_find_flip_tail(flip_dcb, 65,
                                       &tail_offset, &tail_dwords) == 0);
     }
     return 0;
