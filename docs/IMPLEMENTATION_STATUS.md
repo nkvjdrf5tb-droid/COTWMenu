@@ -3,7 +3,7 @@
 ## Implemented in source
 - Target: CUSA08661, installed game version 02.11; runtime target PS4 14.05 with GoldHEN 2.4b19.x.
 - GoldHEN PRX bootstrap and OpenOrbis cross-build workflow.
-- Four-page menu model: Animals, Player, Weapons, and Settings.
+- Five-page menu model: Animals, Player, Weapons, Settings, and Extras.
 - Full-screen 1920×1072 VOV palette renderer with enlarged typography, page headings, row selection, toggle state, and navigation hints.
 - GPU-visible direct-memory ring for ten VOV frames, shader code, descriptor tables, and reusable DCB slots.
 - OSD8 compute DCB builder with explicit compute group size, target cache synchronization, dispatch barrier, and completion timestamp.
