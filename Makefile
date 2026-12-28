@@ -5,7 +5,7 @@ LD := ld.lld
 
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
           -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include \
-          -I$(GOLDHEN_SDK)/include
+          -I$(GOLDHEN_SDK)/include -Isrc
 LDFLAGS := -m elf_x86_64 -pie --script $(OO_PS4_TOOLCHAIN)/link.x \
            -e _init --eh-frame-hdr -L$(OO_PS4_TOOLCHAIN)/lib \
            -L$(GOLDHEN_SDK) -lSceLibcInternal -lGoldHEN_Hook \
@@ -14,14 +14,19 @@ LDFLAGS := -m elf_x86_64 -pie --script $(OO_PS4_TOOLCHAIN)/link.x \
 .PHONY: all clean
 all: build/COTWMenu.sprx
 
-build/main.o: src/main.c
+build:
 	mkdir -p build
+
+build/main.o: src/main.c src/menu_model.h | build
+	$(CC) $(CFLAGS) -o $@ $<
+
+build/menu_model.o: src/menu_model.c src/menu_model.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
 # Match the official GoldHEN plugin build: link the SDK CRT object directly
 # so the PRX startup entry point is guaranteed to be included.
-build/COTWMenu.elf: build/main.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
-	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o -o $@ $(LDFLAGS)
+build/COTWMenu.elf: build/main.o build/menu_model.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
+	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/menu_model.o -o $@ $(LDFLAGS)
 
 build/COTWMenu.sprx: build/COTWMenu.elf
 	$(OO_PS4_TOOLCHAIN)/bin/linux/create-fself -in=$< -out=$@ --lib=COTWMenu.sprx --paid 0x3800000000000011
