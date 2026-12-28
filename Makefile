@@ -52,3 +52,5 @@ build/COTWMenu.sprx: build/COTWMenu.elf
 
 clean:
 	rm -rf build
+
+# Overlay renderer is host-tested separately in CI.
