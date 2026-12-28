@@ -54,6 +54,8 @@ jobs:
           /tmp/test_vov
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c tests/test_fur_seed.c -o /tmp/test_fur_seed
           /tmp/test_fur_seed
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c tests/test_fur_tables.c -o /tmp/test_fur_tables
+          /tmp/test_fur_tables
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c src/menu_view.c src/vov.c tests/test_menu_view.c -o /tmp/test_menu_view
           /tmp/test_menu_view
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/overlay_cmd.c tests/test_overlay_cmd.c -o /tmp/test_overlay_cmd
