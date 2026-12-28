@@ -7,6 +7,7 @@
 #include "elf_imports.h"
 #include "gnm_hook.h"
 #include "pm4_runtime.h"
+#include "overlay_gpu.h"
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
 #define COTW_TARGET_VERSION "02.11"
@@ -132,25 +133,50 @@ static int32_t gnm_submit_flip_hook(
 {
     cotw_pm4_scan_result scan;
     gnm_submit_flip_fn original = g_original_submit;
+    void *augmented_dcb[17];
+    uint32_t augmented_sizes[17];
+    void **submit_dcb = dcb_addresses;
+    uint32_t *submit_sizes = dcb_sizes;
+    uint32_t submit_count = count;
 
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
 
     if (original && cotw_pm4_scan_submit(dcb_addresses, dcb_sizes,
                                          count, &scan)) {
-        cotw_pm4_target target = scan.has_last_slot0
-            ? scan.last_slot0 : scan.largest;
-        cotw_pm4_target_disable_compression(&target);
-        if (g_target_mutex_ready) {
-            (void)scePthreadMutexLock(&g_target_mutex);
-            g_last_target = target;
-            g_has_last_target = 1;
-            (void)scePthreadMutexUnlock(&g_target_mutex);
+        if (scan.has_last_slot0) {
+            cotw_pm4_target target = scan.last_slot0;
+            void *overlay_dcb = 0;
+            uint32_t overlay_size = 0;
+            cotw_pm4_target_disable_compression(&target);
+            if (g_target_mutex_ready) {
+                (void)scePthreadMutexLock(&g_target_mutex);
+                g_last_target = target;
+                g_has_last_target = 1;
+                (void)scePthreadMutexUnlock(&g_target_mutex);
+            }
+
+            /* Append a separate overlay DCB only to ordinary flip submits.
+             * The original game buffers and CCBs are never edited in place. */
+            if (flip_mode == 1u && count > 0u && count < 16u &&
+                cotw_overlay_gpu_prepare(&target, &overlay_dcb,
+                                         &overlay_size) &&
+                overlay_dcb && overlay_size) {
+                for (uint32_t i = 0; i < count; ++i) {
+                    augmented_dcb[i] = dcb_addresses[i];
+                    augmented_sizes[i] = dcb_sizes[i];
+                }
+                augmented_dcb[count] = overlay_dcb;
+                augmented_sizes[count] = overlay_size;
+                submit_dcb = augmented_dcb;
+                submit_sizes = augmented_sizes;
+                submit_count = count + 1u;
+            }
         }
     }
 
     int32_t result = original
-        ? original(count, dcb_addresses, dcb_sizes, ccb_addresses, ccb_sizes,
-                   video_handle, display_index, flip_mode, flip_arg)
+        ? original(submit_count, submit_dcb, submit_sizes, ccb_addresses,
+                   ccb_sizes, video_handle, display_index, flip_mode, flip_arg)
         : -1;
 
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
