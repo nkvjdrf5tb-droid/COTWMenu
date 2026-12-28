@@ -46,7 +46,6 @@ typedef struct cotw_animal_population_runtime {
     uint16_t replenishment_skip_counter;
     uint8_t reserved_7a[6];
     cotw_game_vector conditions_fulfilled;
-    uint8_t reserved_98[8];
 } cotw_animal_population_runtime;
 
 typedef struct cotw_population_reserve_runtime {
@@ -59,8 +58,8 @@ typedef struct cotw_population_reserve_runtime {
     uint8_t reserved_4e[2];
 } cotw_population_reserve_runtime;
 
-/* Runtime layouts are research-only until verified against the exact 02.11 EBOOT.
- * Do not call these mutators on live game memory before that validation. */
+/* Candidate runtime layouts derived from the v02.11 ADF schema and 64-bit
+ * game-vector expansion. Keep live mutation disabled until EBOOT validation. */
 size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve);
 size_t cotw_population_apply_great_one_fur(
     cotw_population_reserve_runtime *reserve, uint32_t species_hash,
