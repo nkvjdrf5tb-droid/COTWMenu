@@ -91,7 +91,7 @@ that checks the exact type-dispatch callsite bytes and function prologue before
 patching the reserve-copy routine. When enabled in the menu, the hook can:
 
 - Set the externally researched Great One bit (bit 0) on at most one eligible
-  Grey Wolf record per reserve. The Grey Wolf hash `0xD15DFA04` is present in
+  male Grey Wolf record per reserve. The Grey Wolf hash `0xD15DFA04` is present in
   the supplied population exports. This is explicitly experimental: the bit's
   meaning is supported by external scanner research, but the PS4 v02.11 spawn
   result has not been hardware-validated.
