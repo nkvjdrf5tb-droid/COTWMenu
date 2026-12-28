@@ -9,6 +9,7 @@
 #include "pm4_runtime.h"
 #include "pm4_scan.h"
 #include "overlay_gpu.h"
+#include "overlay_splice.h"
 #include "pad_worker.h"
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
@@ -198,39 +199,23 @@ static int32_t gnm_submit_flip_hook(
                     (const uint8_t *)dcb_addresses[last] +
                         (size_t)tail_offset * sizeof(uint32_t),
                     tail_dwords * sizeof(uint32_t))) {
-                for (uint32_t i = 0; i < count; ++i) {
-                    augmented_dcb[i] = dcb_addresses[i];
-                    augmented_sizes[i] = dcb_sizes[i];
-                }
-
-                if (ccb_addresses) {
-                    for (uint32_t i = 0; i < count; ++i)
-                        augmented_ccb[i] = ccb_addresses[i];
-                    if (tail_offset != 0u) augmented_ccb[count] = 0;
-                    submit_ccb = augmented_ccb;
-                }
-                if (ccb_sizes) {
-                    for (uint32_t i = 0; i < count; ++i)
-                        augmented_ccb_sizes[i] = ccb_sizes[i];
-                    if (tail_offset != 0u) augmented_ccb_sizes[count] = 0;
-                    submit_ccb_sizes = augmented_ccb_sizes;
-                }
-
-                if (tail_offset != 0u) {
-                    augmented_sizes[last] = tail_offset * sizeof(uint32_t);
-                    augmented_dcb[count] = overlay_dcb;
-                    augmented_sizes[count] = overlay_size;
-                    submit_count = count + 1u;
+                if (cotw_overlay_splice(
+                        count, dcb_addresses, dcb_sizes,
+                        ccb_addresses, ccb_sizes, overlay_dcb, overlay_size,
+                        tail_offset, tail_dwords,
+                        augmented_dcb, augmented_sizes,
+                        ccb_addresses ? augmented_ccb : 0,
+                        ccb_sizes ? augmented_ccb_sizes : 0,
+                        &submit_count)) {
+                    submit_dcb = augmented_dcb;
+                    submit_sizes = augmented_sizes;
+                    if (ccb_addresses) submit_ccb = augmented_ccb;
+                    if (ccb_sizes) submit_ccb_sizes = augmented_ccb_sizes;
+                    prepared_overlay_dcb = overlay_dcb;
+                    overlay_prepared = 1;
                 } else {
-                    /* The DCB consisted only of the flip packet. */
-                    augmented_dcb[last] = overlay_dcb;
-                    augmented_sizes[last] = overlay_size;
+                    cotw_overlay_gpu_cancel(overlay_dcb);
                 }
-
-                submit_dcb = augmented_dcb;
-                submit_sizes = augmented_sizes;
-                prepared_overlay_dcb = overlay_dcb;
-                overlay_prepared = 1;
             } else if (overlay_dcb) {
                 cotw_overlay_gpu_cancel(overlay_dcb);
             }
