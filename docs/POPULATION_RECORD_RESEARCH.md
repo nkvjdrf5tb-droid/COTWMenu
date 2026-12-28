@@ -26,9 +26,14 @@ The version-matched EBOOT contains a type-hash dispatcher branch for reserve roo
 hash `0x480C5171` that calls the reserve deserializer at RVA `0x00118F790`
 from callsite RVA `0x001099C14`. The deserializer's output loops and field writes
 statically establish a 0x20-byte allocator/begin/end/capacity vector, a 0x50-byte
-group stride, a 0xA0-byte population stride, and a 0x20-byte animal stride. The
-animal copy includes `VisualVariationSeed` at +0x10. These facts are version-matched
-static disassembly, not runtime instrumentation.
+group-record stride, a 0xA0-byte population-record stride, and a 0x20-byte
+animal-record stride. The
+animal copy includes `VisualVariationSeed` at +0x10. These facts describe the reserve-file deserializer's output records and are
+version-matched static disassembly, not runtime instrumentation. They must not
+be confused with separate live manager/actor copy structures seen elsewhere in
+the EBOOT (including a 0x98-byte group object and a 0x10C8-byte animal copy
+object); no proven pointer/data-flow bridge connects those objects to the
+reserve-file output arrays.
 
 `src/population_data.h` mirrors those statically reconstructed output layouts so
 the transformer can be host-tested. The function hook remains deliberately
