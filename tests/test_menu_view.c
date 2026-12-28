@@ -15,6 +15,7 @@ int main(void)
     assert(strcmp(view.title, "COTW MENU") == 0);
     assert(strcmp(view.status, "ANIMALS") == 0);
     assert(view.show_fps == 0);
+    assert(view.full_screen == 1);
     assert(view.nrows == 4);
     assert(strcmp(view.rows[0].label, "Rare fur preference") == 0);
     assert(view.rows[0].kind == VOV_TOGGLE);
