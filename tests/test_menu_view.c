@@ -20,13 +20,13 @@ int main(void)
     assert(view.nrows == 7);
     assert(strcmp(view.rows[0].label, "Rare fur on reserve load") == 0);
     assert(strcmp(view.rows[1].label, "Great One wolf (experimental)") == 0);
-    assert(strstr(view.note, "GO WOLF LOCAL ONLY") != 0);
+    assert(strstr(view.note, "RESERVE HOOK NOT READY") != 0);
     assert(view.rows[0].kind == VOV_TOGGLE);
     assert(view.rows[2].tag == VOV_TAG_INERT);
     assert(strcmp(view.rows[2].value, "LOCKED") == 0);
     state.animal_hook_ready = 1;
     assert(cotw_menu_build_view(&state, &view) == 1);
-    assert(strstr(view.note, "GO WOLF HOOK READY") != 0);
+    assert(strstr(view.note, "EXPERIMENTAL RESERVE HOOK READY") != 0);
 
     state.page = COTW_PAGE_PLAYER;
     state.selected = 1;
