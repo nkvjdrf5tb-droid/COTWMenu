@@ -35,6 +35,10 @@ int main(void)
 
     assert(!cotw_fur_draw_great_one(0xFFFFFFFFu, 1, 1u,
                                     &variant, &weight, &total));
+    assert(cotw_fur_make_rare_seed(0xD15DFA04u, 1, 42u, &seed, &variant));
+    assert(cotw_fur_draw(0xD15DFA04u, 1, seed, &variant, &weight, &total));
+    assert((uint64_t)weight * 100u <= total);
+
     assert(!cotw_fur_draw(0xFFFFFFFFu, 1, 1u, &variant, &weight, &total));
     return 0;
 }
