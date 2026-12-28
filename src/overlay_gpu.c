@@ -10,13 +10,16 @@
 #include "overlay_gpu.h"
 #include "pad_worker.h"
 
-#define OVL_ALLOC_BYTES 0x1020000u
-#define OVL_BITMAP_BYTES 0x1000000u
-#define OVL_SHADER_OFFSET 0x1000000u
-#define OVL_TABLE_OFFSET 0x1001000u
-#define OVL_DCB_OFFSET 0x1009000u
 #define OVL_SLOT_COUNT 8u
 #define OVL_SLOT_BYTES 0x1000u
+#define OVL_ALIGN_UP(value, alignment) \
+    (((value) + ((alignment) - 1u)) & ~((alignment) - 1u))
+#define OVL_BITMAP_BYTES VOV_MEM_SZ
+#define OVL_SHADER_OFFSET OVL_ALIGN_UP(OVL_BITMAP_BYTES, 0x10000u)
+#define OVL_TABLE_OFFSET (OVL_SHADER_OFFSET + 0x1000u)
+#define OVL_DCB_OFFSET (OVL_TABLE_OFFSET + OVL_SLOT_COUNT * OVL_SLOT_BYTES)
+#define OVL_ALLOC_BYTES OVL_ALIGN_UP(OVL_DCB_OFFSET + \
+    OVL_SLOT_COUNT * OVL_SLOT_BYTES, 0x10000u)
 #define OVL_MARKER_OFFSET 0x800u
 
 static uint8_t *g_overlay_memory;
