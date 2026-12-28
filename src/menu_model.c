@@ -16,18 +16,19 @@ static const cotw_menu_entry animal_entries[] = {
 };
 
 static const cotw_menu_entry player_entries[] = {
-    ENTRY_TOGGLE("Money boost (1M on load)", 0),
-    ENTRY_TOGGLE("XP boost (1M on load)", 0),
-    ENTRY_TOGGLE("Skill points (99 on load)", 0),
+    ENTRY_TOGGLE("Money boost (1M)", 0),
+    ENTRY_TOGGLE("XP boost (1M)", 0),
+    ENTRY_TOGGLE("Skill points (99)", 0),
     ENTRY_ACTION("Perk points"),
     ENTRY_INFO("Profile hook: version-gated")
 };
 
 static const cotw_menu_entry weapon_entries[] = {
-    ENTRY_ACTION("Unlock weapons"),
+    ENTRY_TOGGLE("Unlock all weapons (shop)", 0),
+    ENTRY_INFO("Adds 137 weapon unlocks; buy them in store"),
     ENTRY_ACTION("Unlock ammunition"),
     ENTRY_ACTION("Unlock equipment"),
-    ENTRY_INFO("Weapon bindings: not verified")
+    ENTRY_INFO("Ammo and equipment actions not wired")
 };
 
 static const cotw_menu_entry settings_entries[] = {
@@ -141,7 +142,7 @@ int cotw_menu_input(cotw_menu_state *state, cotw_input input)
                 (uint8_t)!state->toggles[state->page][state->selected];
             changed = 1;
         }
-        /* All game-changing actions remain inert until 02.11 bindings exist. */
+        /* Action entries remain inert; version-gated toggles are applied by hooks. */
         break;
     case COTW_INPUT_NONE:
     default:
