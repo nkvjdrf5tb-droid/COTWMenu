@@ -45,7 +45,7 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
     }
 
     (void)snprintf(out_view->note, sizeof(out_view->note),
-                   state->rare_fur_hook_ready
+                   state->animal_hook_ready
                        ? "RARE FUR + GO WOLF HOOK READY"
                        : "RARE FUR / GO WOLF LOCAL ONLY");
     if (cotw_menu_get_toggle(state, COTW_PAGE_SETTINGS, 1)) {
