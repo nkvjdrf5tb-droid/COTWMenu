@@ -16,7 +16,6 @@ static void make_texture_descriptor(uint32_t *t,
 {
     uint32_t format = (target->regs[4] >> 2) & 0x1Fu;
     uint32_t tile = target->regs[5] & 0x1Fu;
-    uint32_t neo = (target->regs[4] >> 31) & 1u;
     uint64_t address = target->base_address;
 
     t[0] = (uint32_t)(address >> 8);
@@ -26,7 +25,7 @@ static void make_texture_descriptor(uint32_t *t,
            (tile << 20) | (9u << 28);
     t[4] = (target->width - 1u) << 13;
     t[5] = 0;
-    t[6] = neo ? (1u << 24) : 0u;
+    t[6] = 0;
     t[7] = 0;
 }
 
@@ -47,6 +46,10 @@ static int valid_target(const cotw_pm4_target *target)
         target->width > 16384u || target->height > 16384u)
         return 0;
     format = (target->regs[4] >> 2) & 0x1Fu;
+    if (target->regs[4] & (1u << 31)) return 0;
+    if (target->regs[4] & ((1u << 13) | (1u << 14) |
+                           (3u << 26) | (1u << 28)))
+        return 0;
     return format == OVL_SUPPORTED_FORMAT_8888 ||
            format == OVL_SUPPORTED_FORMAT_1010102;
 }
@@ -80,18 +83,57 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     shader_address = (uint64_t)(uintptr_t)shader;
     p = dcb;
 
+    /* Match the GNM preamble used by the validated OSD8 path:
+     * synchronize PFP/CB caches, establish the 64-thread compute group,
+     * dispatch the palette compositor, then flush before the flip tail. */
+    *p++ = PKT3(0x46, 1, 0);
+    *p++ = 0x2Eu;
+    *p++ = PKT3(0x46, 1, 0);
+    *p++ = 0x407u;
+
+    *p++ = PKT3(0x58, 6, 0);
+    *p++ = 0x82003FC0u;
+    *p++ = (target->width *
+            ((target->height + 15u) & ~15u) * 4u) >> 8;
+    *p++ = 0;
+    *p++ = (uint32_t)(target->base_address >> 8);
+    *p++ = (uint32_t)(target->base_address >> 40);
+    *p++ = 0x0Au;
+
+    *p++ = PKT3(0x58, 6, 0);
+    *p++ = 0x80C40000u;
+    *p++ = 0xFFFFFFFFu;
+    *p++ = 0;
+    *p++ = 0;
+    *p++ = 0;
+    *p++ = 0x0Au;
+
+    *p++ = PKT3(0x58, 6, 0);
+    *p++ = 0x88400000u;
+    *p++ = 1;
+    *p++ = 0;
+    *p++ = 0;
+    *p++ = 0;
+    *p++ = 0x0Au;
+
+    *p++ = PKT3(0x76, 4, 1);
+    *p++ = 0x207u;
+    *p++ = 64;
+    *p++ = 1;
+    *p++ = 1;
+
     *p++ = PKT3(0x76, 3, 1);
-    *p++ = 0x240;
+    *p++ = 0x240u;
     *p++ = (uint32_t)table_address;
     *p++ = (uint32_t)(table_address >> 32);
 
     *p++ = PKT3(0x76, 3, 1);
-    *p++ = 0x20C;
+    *p++ = 0x20Cu;
     *p++ = (uint32_t)(shader_address >> 8);
     *p++ = (uint32_t)(shader_address >> 40);
 
     *p++ = PKT3(0x76, 3, 1);
-    *p++ = 0x212;
+    *p++ = 0x212u;
     *p++ = OSD8_RSRC1;
     *p++ = OSD8_RSRC2;
 
@@ -102,7 +144,7 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     *p++ = 1;
 
     *p++ = PKT3(0x46, 1, 0);
-    *p++ = 0x407;
+    *p++ = 0x407u;
 
     *p++ = PKT3(0x58, 6, 0);
     *p++ = 0x80400000u;
@@ -112,8 +154,16 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     *p++ = 0;
     *p++ = 0x0Au;
 
+    *p++ = PKT3(0x58, 6, 0);
+    *p++ = 0x80C40000u;
+    *p++ = 0xFFFFFFFFu;
+    *p++ = 0;
+    *p++ = 0;
+    *p++ = 0;
+    *p++ = 0x0Au;
+
     *p++ = PKT3(0x47, 5, 0);
-    *p++ = 0x528;
+    *p++ = 0x528u;
     *p++ = (uint32_t)(uintptr_t)completion_marker;
     *p++ = 0x60000000u |
            ((uint32_t)((uintptr_t)completion_marker >> 32) & 0xFFFFu);
