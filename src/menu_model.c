@@ -4,32 +4,52 @@
 #define ENTRY_ACTION(name)       { name, COTW_ENTRY_ACTION, 0, 0 }
 #define ENTRY_INFO(name)         { name, COTW_ENTRY_READONLY, 0, 1 }
 
-/* Unavailable actions stay visibly disabled until verified game bindings exist. */
+/* Local preference toggles do not claim to modify the live game. */
 static const cotw_menu_entry animal_entries[] = {
-    ENTRY_TOGGLE("Rare fur preference", 0),
+    ENTRY_TOGGLE("Rare fur preference (local)", 0),
+    ENTRY_TOGGLE("Wolf GO priority (local)", 1),
     ENTRY_ACTION("Spawn animal"),
     ENTRY_ACTION("Great One controls"),
-    ENTRY_INFO("Population data: not connected")
+    ENTRY_ACTION("Species selection"),
+    ENTRY_ACTION("Fur selection"),
+    ENTRY_INFO("Population files: not bound")
 };
+
 static const cotw_menu_entry player_entries[] = {
     ENTRY_ACTION("Add money"),
     ENTRY_ACTION("Add XP"),
+    ENTRY_ACTION("Skill points"),
+    ENTRY_ACTION("Perk points"),
     ENTRY_INFO("Player bindings: not verified")
 };
+
 static const cotw_menu_entry weapon_entries[] = {
     ENTRY_ACTION("Unlock weapons"),
+    ENTRY_ACTION("Unlock ammunition"),
+    ENTRY_ACTION("Unlock equipment"),
     ENTRY_INFO("Weapon bindings: not verified")
 };
+
 static const cotw_menu_entry settings_entries[] = {
-    ENTRY_TOGGLE("Menu sounds", 1),
+    ENTRY_TOGGLE("Menu sounds (local)", 0),
     ENTRY_TOGGLE("Show control hints", 1),
+    ENTRY_TOGGLE("Close on pause (local)", 0),
     ENTRY_INFO("Open: R1 + Square")
 };
+
+static const cotw_menu_entry extras_entries[] = {
+    ENTRY_ACTION("Quick travel"),
+    ENTRY_ACTION("Trophy finder"),
+    ENTRY_ACTION("Animal tracker"),
+    ENTRY_INFO("More features reserved")
+};
+
 static const cotw_menu_page pages[COTW_MENU_PAGE_COUNT] = {
     { "ANIMALS", animal_entries, sizeof(animal_entries) / sizeof(animal_entries[0]) },
     { "PLAYER", player_entries, sizeof(player_entries) / sizeof(player_entries[0]) },
     { "WEAPONS", weapon_entries, sizeof(weapon_entries) / sizeof(weapon_entries[0]) },
-    { "SETTINGS", settings_entries, sizeof(settings_entries) / sizeof(settings_entries[0]) }
+    { "SETTINGS", settings_entries, sizeof(settings_entries) / sizeof(settings_entries[0]) },
+    { "EXTRAS", extras_entries, sizeof(extras_entries) / sizeof(extras_entries[0]) }
 };
 
 void cotw_menu_init(cotw_menu_state *state)
@@ -120,7 +140,7 @@ int cotw_menu_input(cotw_menu_state *state, cotw_input input)
                 (uint8_t)!state->toggles[state->page][state->selected];
             changed = 1;
         }
-        /* Game actions are intentionally inert until 02.11 bindings are verified. */
+        /* All game-changing actions remain inert until 02.11 bindings exist. */
         break;
     case COTW_INPUT_NONE:
     default:
