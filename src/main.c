@@ -7,6 +7,7 @@
 #include "pad_worker.h"
 #include "gnm_hook.h"
 #include "overlay_gpu.h"
+#include "population_hook.h"
 
 #define attr_public __attribute__((visibility("default")))
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
@@ -31,22 +32,25 @@ static void write_marker(const char *path, const char *message)
 
 int32_t attr_public plugin_load(int32_t argc, const char *argv[])
 {
-    int pad_rc, gpu_rc = -1, hook_rc = -1;
+    int pad_rc, gpu_rc = -1, hook_rc = -1, population_rc = -1;
     (void)argc;
     (void)argv;
     pad_rc = cotw_pad_worker_start();
     if (pad_rc == 0) {
+        population_rc = cotw_population_hook_install();
         gpu_rc = cotw_overlay_gpu_init();
         if (gpu_rc == 0)
             hook_rc = cotw_gnm_hook_install();
         if (hook_rc < 0 && gpu_rc == 0)
             cotw_overlay_gpu_shutdown();
     }
-    final_printf("pad=%d overlay_memory=%d gnm_flip_hook=%d; open chord R1 + Square\n",
-                 pad_rc, gpu_rc, hook_rc);
+    final_printf("pad=%d population_hook=%d overlay_memory=%d gnm_flip_hook=%d; open chord R1 + Square\n",
+                 pad_rc, population_rc, gpu_rc, hook_rc);
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                  hook_rc > 0
-                    ? "COTWMenu loaded; full-screen overlay hook installed.\n"
+                    ? (population_rc == 0
+                        ? "COTWMenu loaded; overlay and v02.11 rare-fur load hook installed.\n"
+                        : "COTWMenu loaded; overlay installed; rare-fur hook unavailable.\n")
                     : "COTWMenu loaded; overlay hook unavailable; no in-game menu is active.\n");
     return 0;
 }
@@ -55,6 +59,7 @@ int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
+    cotw_population_hook_remove();
     cotw_gnm_hook_remove();
     cotw_overlay_gpu_shutdown();
     cotw_pad_worker_stop();
