@@ -42,5 +42,19 @@ int main(void)
                                &ov, 640u, 1u, 30u,
                                out_dcb, out_sizes, out_ccb, out_ccb_sizes,
                                &out_count) == 0);
+
+    /* A 16-DCB submit cannot grow to 17 when the flip tail is split out. */
+    {
+        void *many_dcb[16];
+        uint32_t many_sizes[16];
+        for (unsigned i = 0; i < 16; ++i) {
+            many_dcb[i] = &d0;
+            many_sizes[i] = 128u;
+        }
+        assert(cotw_overlay_splice(16, many_dcb, many_sizes, 0, 0,
+                                   &ov, 512u, 8u, 24u,
+                                   out_dcb, out_sizes, 0, 0,
+                                   &out_count) == 0);
+    }
     return 0;
 }
