@@ -17,7 +17,8 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
     memset(out_view, 0, sizeof(*out_view));
     (void)snprintf(out_view->title, sizeof(out_view->title), "COTW MENU");
     out_view->full_screen = 1;
-    (void)snprintf(out_view->status, sizeof(out_view->status), "%s", page->title);
+    (void)snprintf(out_view->section, sizeof(out_view->section), "%s", page->title);
+    (void)snprintf(out_view->status, sizeof(out_view->status), "R1 + SQUARE CLOSE");
     out_view->sel = state->selected < page->entry_count ? state->selected : 0;
     out_view->nrows = (int)page->entry_count;
 
