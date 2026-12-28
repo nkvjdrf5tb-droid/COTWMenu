@@ -194,7 +194,7 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     *p++ = (uint32_t)(uintptr_t)completion_marker;
     *p++ = 0x60000000u |
            ((uint32_t)((uintptr_t)completion_marker >> 32) & 0xFFFFu);
-    *p++ = 0;
+    *p++ = 1u; /* nonzero EOP completion value; zero means still in flight */
     *p++ = 0;
 
     *out_size = (uint32_t)((uintptr_t)p - (uintptr_t)dcb);
