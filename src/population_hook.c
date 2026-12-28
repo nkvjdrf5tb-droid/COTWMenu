@@ -120,11 +120,17 @@ static void population_deserializer_hook(void *out, const void *in)
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     if (original)
         original(out, in);
-    if (out && cotw_pad_worker_snapshot(&state) == 0 &&
-        cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 0)) {
-        (void)cotw_population_apply_rare_fur_checked(
-            (cotw_population_reserve_runtime *)out,
-            population_memory_check, 0);
+    if (out && cotw_pad_worker_snapshot(&state) == 0) {
+        cotw_population_reserve_runtime *reserve =
+            (cotw_population_reserve_runtime *)out;
+        /* Mark one Grey Wolf first; the rare-fur pass then preserves it
+         * because its FeatureModifiers byte is nonzero. */
+        if (cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1))
+            (void)cotw_population_mark_great_one_wolf_checked(
+                reserve, population_memory_check, 0);
+        if (cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 0))
+            (void)cotw_population_apply_rare_fur_checked(
+                reserve, population_memory_check, 0);
     }
 
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
