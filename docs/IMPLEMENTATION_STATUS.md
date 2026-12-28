@@ -9,7 +9,7 @@
 - OSD8 compute DCB builder with explicit compute group size, target cache synchronization, dispatch barrier, and completion timestamp.
 - Bounded PM4 scanner that follows validated indirect-buffer chains and reconstructs color-target base, dimensions, format, and tile mode.
 - Static analysis of the supplied v02.11 EBOOT's SCE jump-relocation table, yielding version-gated GOT offsets that are checked against resolved system exports before patching.
-- Version-gated hooks for GNM flip submission, pad reads, VideoOut buffer registration, and the 02.11 reserve deserializer. The overlay path verifies that the scanned target matches the buffer selected for the pending flip.
+- Version-gated hooks for GNM flip submission, pad reads, and VideoOut buffer registration. The overlay path verifies that the scanned target matches the buffer selected for the pending flip.
 - Flip-tail parser and tested submit-array splice helper. The game's final flip packet is moved after the overlay DCB; original game DCB bytes are not modified.
 - R1 + Square menu toggle and controller navigation. When the pad import hook is available, menu controls are consumed before the game receives that pad sample.
 - Fur seed calculation, 127-species/gender probability lookup, and deterministic rare-seed generation from a separate MIT-licensed vendor-scanner reverse-engineering project; compatibility with PS4 v02.11 is not yet confirmed.
