@@ -19,7 +19,7 @@ int main(void)
     assert(state.visible == 1);
     assert(cotw_menu_input(&state, COTW_INPUT_DOWN) == 1);
     assert(state.selected == 1);
-    /* Local wolf-priority preference toggles; live game actions remain inert. */
+    /* Experimental Great One wolf toggle is opt-in. */
     assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 0);
 
