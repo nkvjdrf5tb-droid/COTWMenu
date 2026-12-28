@@ -27,9 +27,9 @@ int cotw_overlay_splice(
     if ((uint64_t)tail_offset_dwords + tail_dwords != original_dwords)
         return 0;
 
-    if ((input_ccb && !output_ccb) || (!input_ccb && output_ccb) ||
-        (input_ccb_sizes && !output_ccb_sizes) ||
-        (!input_ccb_sizes && output_ccb_sizes))
+    if (!!input_ccb != !!input_ccb_sizes ||
+        !!output_ccb != !!output_ccb_sizes ||
+        !!input_ccb != !!output_ccb)
         return 0;
 
     for (uint32_t i = 0; i < count; ++i) {
