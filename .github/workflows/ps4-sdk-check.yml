@@ -33,6 +33,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld llvm make
 
+      - name: Build OSD8 compute shader
+        run: |
+          mkdir -p build
+          python3 tools/build_shader.py "$(command -v llc)" src/shaders build/osd8_shader.h
+
       - name: Download OpenOrbis toolchain
         run: |
           curl -fL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz -o /tmp/openorbis-toolchain.tar.gz
