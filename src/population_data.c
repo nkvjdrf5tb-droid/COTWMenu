@@ -148,7 +148,7 @@ size_t cotw_population_mark_great_one_wolf_checked(
 
     if (!candidate)
         return 0;
-    candidate->feature_modifiers |= 1u; /* External format research: bit 0 = Great One. */
+    candidate->feature_modifiers |= 1u; /* Experimental IsGreatOne/FeatureModifiers bit mapping. */
     return 1;
 }
 
