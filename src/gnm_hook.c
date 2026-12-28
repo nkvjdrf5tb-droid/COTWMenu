@@ -14,6 +14,10 @@
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
 #define COTW_TARGET_VERSION "02.11"
+#define COTW_GNM_SUBMIT_GOT_OFFSET 0x2c5a738u
+#define COTW_PAD_READ_GOT_OFFSET 0x2c59368u
+#define COTW_VIDEO_REGISTER_GOT_OFFSET 0x2c59f60u
+
 #define COTW_MAIN_IMAGE_SCAN_LIMIT (256u * 1024u * 1024u)
 #define COTW_MAX_GNM_IMPORTS 8u
 #define COTW_MAX_VIDEO_IMPORTS 8u
@@ -332,8 +336,8 @@ static int32_t gnm_submit_flip_hook(
 int cotw_gnm_hook_install(void)
 {
     struct proc_info info;
-    uintptr_t *found[COTW_MAX_GNM_IMPORTS] = {0};
-    size_t found_count;
+    uintptr_t *gnm_slot;
+    uintptr_t gnm_original = 0;
     size_t patched = 0;
     int32_t module_result = 0;
     void *gnm_export = 0;
@@ -358,69 +362,52 @@ int cotw_gnm_hook_install(void)
         return -6;
     g_original_submit = (gnm_submit_flip_fn)gnm_export;
 
-    found_count = cotw_elf_find_import_slots(
-        (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
-        "sceGnmSubmitAndFlipCommandBuffers", found,
-        COTW_MAX_GNM_IMPORTS, mapped_readable, 0);
-    if (!found_count) return -2;
+    if (info.base_address > UINTPTR_MAX - COTW_GNM_SUBMIT_GOT_OFFSET)
+        return -2;
+    gnm_slot = (uintptr_t *)(info.base_address + COTW_GNM_SUBMIT_GOT_OFFSET);
+    if (!mapped_readable(gnm_slot, sizeof(*gnm_slot), 0) ||
+        __atomic_load_n(gnm_slot, __ATOMIC_ACQUIRE) != (uintptr_t)gnm_export)
+        return -2;
 
     if (scePthreadMutexInit(&g_target_mutex, 0, "COTWMenuTarget") != 0)
         return -3;
     g_target_mutex_ready = 1;
 
-    for (size_t i = 0; i < found_count; ++i) {
-        uintptr_t current = __atomic_load_n(found[i], __ATOMIC_ACQUIRE);
-        if (!current || current == (uintptr_t)gnm_submit_flip_hook)
-            continue;
-
-        uintptr_t original = 0;
-        if (patch_pointer(found[i], (uintptr_t)gnm_submit_flip_hook,
-                          &original) == 0) {
-            if (!original) {
-                (void)restore_pointer(found[i], original);
-                continue;
-            }
-            g_slots[patched] = found[i];
-            g_originals[patched] = original;
-            patched++;
-        }
-    }
-
-    if (!patched) {
+    if (patch_pointer(gnm_slot, (uintptr_t)gnm_submit_flip_hook,
+                      &gnm_original) != 0 || gnm_original != (uintptr_t)gnm_export) {
+        if (gnm_original) (void)restore_pointer(gnm_slot, gnm_original);
         g_original_submit = 0;
         (void)scePthreadMutexDestroy(&g_target_mutex);
         g_target_mutex_ready = 0;
         return -4;
     }
-
+    g_slots[0] = gnm_slot;
+    g_originals[0] = gnm_original;
+    patched = 1;
     g_slot_count = patched;
     g_hook_installed = 1;
 
     /* If the main executable imports scePadReadState directly, intercept it
      * so menu navigation can consume its controls before the game sees them. */
     {
-        uintptr_t *pad_found[COTW_MAX_GNM_IMPORTS] = {0};
-        size_t pad_found_count = cotw_elf_find_import_slots(
-            (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
-            "YndgXqQVV7c", pad_found, COTW_MAX_GNM_IMPORTS,
-            mapped_readable, 0);
         size_t pad_patched = 0;
         void *pad_export = 0;
-        if (cotw_pad_worker_resolve_read_state(&pad_export) == 0)
-            g_original_pad_read = (pad_read_fn)pad_export;
-        for (size_t i = 0; g_original_pad_read && i < pad_found_count; ++i) {
-            uintptr_t current = __atomic_load_n(pad_found[i], __ATOMIC_ACQUIRE);
-            if (!current || current == (uintptr_t)pad_read_hook)
-                continue;
+        if (cotw_pad_worker_resolve_read_state(&pad_export) == 0 && pad_export &&
+            info.base_address <= UINTPTR_MAX - COTW_PAD_READ_GOT_OFFSET) {
+            uintptr_t *pad_slot =
+                (uintptr_t *)(info.base_address + COTW_PAD_READ_GOT_OFFSET);
             uintptr_t original = 0;
-            if (patch_pointer(pad_found[i], (uintptr_t)pad_read_hook,
-                              &original) == 0 && original) {
-                g_pad_slots[pad_patched] = pad_found[i];
-                g_pad_originals[pad_patched] = original;
-                pad_patched++;
+            if (mapped_readable(pad_slot, sizeof(*pad_slot), 0) &&
+                __atomic_load_n(pad_slot, __ATOMIC_ACQUIRE) == (uintptr_t)pad_export &&
+                patch_pointer(pad_slot, (uintptr_t)pad_read_hook, &original) == 0 &&
+                original == (uintptr_t)pad_export) {
+                g_pad_slots[0] = pad_slot;
+                g_pad_originals[0] = original;
+                pad_patched = 1;
             } else if (original) {
-                (void)restore_pointer(pad_found[i], original);
+                (void)restore_pointer(pad_slot, original);
             }
+            if (pad_patched) g_original_pad_read = (pad_read_fn)pad_export;
         }
         g_pad_slot_count = pad_patched;
         cotw_pad_worker_set_hook_active(pad_patched != 0);
@@ -437,28 +424,21 @@ int cotw_gnm_hook_install(void)
         if (g_video_module >= 0 &&
             sceKernelDlsym(g_video_module, "sceVideoOutRegisterBuffers",
                            &video_export) >= 0 && video_export) {
-            uintptr_t *video_found[COTW_MAX_VIDEO_IMPORTS] = {0};
-            size_t video_found_count = cotw_elf_find_import_slots(
-                (void *)(uintptr_t)info.base_address,
-                COTW_MAIN_IMAGE_SCAN_LIMIT, "sceVideoOutRegisterBuffers",
-                video_found, COTW_MAX_VIDEO_IMPORTS, mapped_readable, 0);
             g_original_video_register = (video_register_fn)video_export;
-            for (size_t i = 0; i < video_found_count; ++i) {
-                uintptr_t current = __atomic_load_n(video_found[i],
-                                                    __ATOMIC_ACQUIRE);
+            if (info.base_address <= UINTPTR_MAX - COTW_VIDEO_REGISTER_GOT_OFFSET) {
+                uintptr_t *video_slot =
+                    (uintptr_t *)(info.base_address + COTW_VIDEO_REGISTER_GOT_OFFSET);
                 uintptr_t original = 0;
-                if (!current || current == (uintptr_t)video_register_hook)
-                    continue;
-                if (patch_pointer(video_found[i],
-                                  (uintptr_t)video_register_hook,
-                                  &original) == 0 && original) {
-                    g_video_slots[g_video_slot_count] = video_found[i];
-                    g_video_originals[g_video_slot_count] = original;
-                    g_video_slot_count++;
+                if (mapped_readable(video_slot, sizeof(*video_slot), 0) &&
+                    __atomic_load_n(video_slot, __ATOMIC_ACQUIRE) == (uintptr_t)video_export &&
+                    patch_pointer(video_slot, (uintptr_t)video_register_hook,
+                                  &original) == 0 && original == (uintptr_t)video_export) {
+                    g_video_slots[0] = video_slot;
+                    g_video_originals[0] = original;
+                    g_video_slot_count = 1;
                 } else if (original) {
-                    (void)restore_pointer(video_found[i], original);
+                    (void)restore_pointer(video_slot, original);
                 }
-                if (g_video_slot_count >= COTW_MAX_VIDEO_IMPORTS) break;
             }
         }
     }
