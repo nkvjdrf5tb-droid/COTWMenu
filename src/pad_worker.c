@@ -202,13 +202,7 @@ void cotw_pad_worker_process(OrbisPadData *data)
     /* Consume every gameplay control while the full-screen menu is open.
      * The open/close chord frame is consumed too, so it never leaks to game. */
     if (was_visible || input == COTW_INPUT_MENU_TOGGLE) {
-        data->buttons = 0;
-        data->leftStick.x = 128;
-        data->leftStick.y = 128;
-        data->rightStick.x = 128;
-        data->rightStick.y = 128;
-        data->analogButtons.l2 = 0;
-        data->analogButtons.r2 = 0;
+        cotw_pad_neutralize(data);
     }
 }
 
