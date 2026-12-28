@@ -93,6 +93,64 @@ static int vector_count(const cotw_game_vector *vector, size_t stride,
     return 1;
 }
 
+size_t cotw_population_mark_great_one_wolf_checked(
+    cotw_population_reserve_runtime *reserve,
+    cotw_population_memory_check_fn memory_check, void *userdata)
+{
+    size_t population_count = 0, total_animals = 0;
+    cotw_animal_runtime *candidate = 0;
+
+    if (!reserve ||
+        !memory_range_ok(memory_check, reserve, sizeof(*reserve), 0, userdata) ||
+        !vector_count(&reserve->populations,
+                      sizeof(cotw_animal_population_runtime),
+                      256u, &population_count, memory_check, userdata, 0))
+        return 0;
+
+    cotw_animal_population_runtime *populations =
+        (cotw_animal_population_runtime *)reserve->populations.begin;
+    for (size_t p = 0; p < population_count; ++p) {
+        cotw_animal_population_runtime *population = &populations[p];
+        size_t group_count = 0;
+        if (population->name_hash_id != COTW_GREY_WOLF_SPECIES_HASH)
+            continue;
+        if (!memory_range_ok(memory_check, population, sizeof(*population),
+                             0, userdata) ||
+            !vector_count(&population->groups, sizeof(cotw_animal_group_runtime),
+                          2048u, &group_count, memory_check, userdata, 0))
+            return 0;
+
+        cotw_animal_group_runtime *groups =
+            (cotw_animal_group_runtime *)population->groups.begin;
+        for (size_t g = 0; g < group_count; ++g) {
+            size_t animal_count = 0;
+            if (!memory_range_ok(memory_check, &groups[g], sizeof(groups[g]),
+                                 0, userdata) ||
+                !vector_count(&groups[g].animals, sizeof(cotw_animal_runtime),
+                              4096u, &animal_count, memory_check, userdata, 1))
+                return 0;
+            if (animal_count > 100000u - total_animals)
+                return 0;
+            total_animals += animal_count;
+
+            cotw_animal_runtime *animals =
+                (cotw_animal_runtime *)groups[g].animals.begin;
+            for (size_t a = 0; a < animal_count; ++a) {
+                if (animals[a].feature_modifiers & 1u)
+                    return 0; /* A Great One wolf is already present. */
+                if (!candidate && animals[a].feature_modifiers == 0u &&
+                    animals[a].is_scripted == 0u)
+                    candidate = &animals[a];
+            }
+        }
+    }
+
+    if (!candidate)
+        return 0;
+    candidate->feature_modifiers |= 1u; /* External format research: bit 0 = Great One. */
+    return 1;
+}
+
 size_t cotw_population_apply_rare_fur_checked(
     cotw_population_reserve_runtime *reserve,
     cotw_population_memory_check_fn memory_check, void *userdata)
