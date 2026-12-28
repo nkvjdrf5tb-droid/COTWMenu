@@ -43,11 +43,11 @@ void cotw_pad_neutralize(OrbisPadData *pad)
     pad->rightStick.y = 128;
     pad->analogButtons.l2 = 0;
     pad->analogButtons.r2 = 0;
-    pad->orientation[0] = 0.0f;
-    pad->orientation[1] = 0.0f;
-    pad->orientation[2] = 0.0f;
-    pad->orientation[3] = 1.0f;
-    memset(pad->acceleration, 0, sizeof(pad->acceleration));
-    memset(pad->angularVelocity, 0, sizeof(pad->angularVelocity));
-    memset(pad->touchButtonData, 0, sizeof(pad->touchButtonData));
+    pad->orientation.x = 0.0f;
+    pad->orientation.y = 0.0f;
+    pad->orientation.z = 0.0f;
+    pad->orientation.w = 1.0f;
+    memset(&pad->acceleration, 0, sizeof(pad->acceleration));
+    memset(&pad->angularVelocity, 0, sizeof(pad->angularVelocity));
+    memset(&pad->touch, 0, sizeof(pad->touch));
 }
