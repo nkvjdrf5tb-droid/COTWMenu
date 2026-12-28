@@ -10,6 +10,7 @@ extern "C" {
 
 /* Reads only the controller handle already opened by the game. */
 int cotw_pad_worker_start(void);
+int cotw_pad_worker_resolve_read_state(void **out_function);
 void cotw_pad_worker_stop(void);
 
 /* Thread-safe copy for the future renderer callback. */
