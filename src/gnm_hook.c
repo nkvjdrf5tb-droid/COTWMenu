@@ -4,7 +4,6 @@
 #include <unistd.h>
 #include <orbis/libkernel.h>
 #include <Common.h>
-#include "elf_imports.h"
 #include "gnm_hook.h"
 #include "pm4_runtime.h"
 #include "pm4_scan.h"
