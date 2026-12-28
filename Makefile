@@ -33,6 +33,9 @@ build/fur_tables.o: src/fur_tables.c src/fur_tables.h src/fur_seed.h | build
 build/population_data.o: src/population_data.c src/population_data.h src/fur_tables.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
+build/population_hook.o: src/population_hook.c src/population_hook.h src/population_data.h src/pad_worker.h | build
+	$(CC) $(CFLAGS) -o $@ $<
+
 build/menu_model.o: src/menu_model.c src/menu_model.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
