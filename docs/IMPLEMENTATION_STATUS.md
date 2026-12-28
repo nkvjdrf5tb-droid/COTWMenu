@@ -20,7 +20,7 @@
 - The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
 - No live player, weapon, money, XP, spawn, or Great One action bindings have been verified. The reserve deserializer and animal population structure offsets are the exception and are documented in the EBOOT research note.
-- Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. Candidate reserve/population type-dispatch paths were identified in the EBOOT. Disassembly shows a 0x98-byte runtime group stride and a 0x10C8-byte animal copy object versus ADF records of 0x30 and 0x20 bytes respectively, proving the compact ADF-derived structs are not live runtime layouts; the hook remains disabled. The population hook is deliberately disabled and excluded from the SPRX.
+- Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. Candidate reserve/population type-dispatch paths were identified in the EBOOT. Disassembly now confirms the runtime reserve/population/group/animal sizes and field offsets (0x50/0xA0/0x50/0x20); the rare-fur reserve-copy hook is version- and signature-gated, and still needs PS4 hardware validation. The population hook is deliberately disabled and excluded from the SPRX.
 - Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
