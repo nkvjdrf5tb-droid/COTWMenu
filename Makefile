@@ -35,8 +35,14 @@ build/pm4_scan.o: src/pm4_scan.c src/pm4_scan.h | build
 build/pm4_runtime.o: src/pm4_runtime.c src/pm4_runtime.h src/pm4_scan.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-build/COTWMenu.elf: build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/pm4_scan.o build/pm4_runtime.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
-	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/pm4_scan.o build/pm4_runtime.o -o $@ $(LDFLAGS)
+build/elf_imports.o: src/elf_imports.c src/elf_imports.h | build
+	$(CC) $(CFLAGS) -o $@ $<
+
+build/gnm_hook.o: src/gnm_hook.c src/gnm_hook.h src/elf_imports.h src/pm4_runtime.h | build
+	$(CC) $(CFLAGS) -o $@ $<
+
+build/COTWMenu.elf: build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/pm4_scan.o build/pm4_runtime.o build/elf_imports.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
+	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/pm4_scan.o build/pm4_runtime.o build/elf_imports.o build/gnm_hook.o -o $@ $(LDFLAGS)
 
 build/COTWMenu.sprx: build/COTWMenu.elf
 	$(OO_PS4_TOOLCHAIN)/bin/linux/create-fself -in=$< -out=$@ --lib=COTWMenu.sprx --paid 0x3800000000000011
