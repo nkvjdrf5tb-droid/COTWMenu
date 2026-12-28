@@ -18,7 +18,7 @@ all: build/COTWMenu.prx
 build:
 	mkdir -p build
 
-build/main.o: src/main.c src/menu_model.h src/pad_input.h src/pad_worker.h src/overlay_gpu.h src/population_hook.h src/profile_hook.h | build
+build/main.o: src/main.c src/menu_model.h src/pad_input.h src/pad_worker.h src/overlay_gpu.h src/population_hook.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
 build/fur_seed.o: src/fur_seed.c src/fur_seed.h | build
@@ -34,9 +34,6 @@ build/population_data.o: src/population_data.c src/population_data.h src/fur_tab
 	$(CC) $(CFLAGS) -o $@ $<
 
 build/population_hook.o: src/population_hook.c src/population_hook.h src/population_data.h src/pad_worker.h src/menu_model.h | build
-	$(CC) $(CFLAGS) -o $@ $<
-
-build/profile_hook.o: src/profile_hook.c src/profile_hook.h src/profile_data.h src/pad_worker.h src/menu_model.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
 build/menu_model.o: src/menu_model.c src/menu_model.h | build
@@ -75,8 +72,8 @@ build/elf_imports.o: src/elf_imports.c src/elf_imports.h | build
 build/gnm_hook.o: src/gnm_hook.c src/gnm_hook.h src/pm4_runtime.h src/pm4_scan.h src/overlay_gpu.h src/overlay_splice.h src/pad_worker.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-build/COTWMenu.elf: build/main.o build/fur_seed.o build/fur_tables.o build/population_data.o build/population_hook.o build/profile_data.o build/profile_hook.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
-	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/fur_seed.o build/fur_tables.o build/population_data.o build/population_hook.o build/profile_data.o build/profile_hook.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/gnm_hook.o -o $@ $(LDFLAGS)
+build/COTWMenu.elf: build/main.o build/fur_seed.o build/fur_tables.o build/population_data.o build/population_hook.o build/profile_data.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
+	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/fur_seed.o build/fur_tables.o build/population_data.o build/population_hook.o build/profile_data.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/overlay_cmd.o build/overlay_splice.o build/overlay_gpu.o build/pm4_scan.o build/pm4_runtime.o build/gnm_hook.o -o $@ $(LDFLAGS)
 
 build/COTWMenu.prx: build/COTWMenu.elf
 	$(OO_PS4_TOOLCHAIN)/bin/linux/create-fself -in=$< -out=build/COTWMenu.oelf --lib=$@ --paid 0x3800000000000011
