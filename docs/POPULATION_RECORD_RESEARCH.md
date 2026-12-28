@@ -67,6 +67,12 @@ Static disassembly of the supplied EBOOT exposes the ADF type-hash dispatch:
   `0x98`-byte element stride. The ADF-serialized `AnimalGroupData_5` record is
   only `0x30` bytes. This proves that the live runtime group object is not the
   serialized ADF record with a simple pair of vector pointers added.
+- `AnimalData_5` hash `0xA0A39934` dispatches to a copy routine at RVA
+  `0x00117B340`. The routine copies a `0x10C8`-byte object (the first
+  `0xC8` bytes field-by-field, followed by a `0x1000`-byte tail). The ADF
+  animal record is only `0x20` bytes. The runtime animal array stride is
+  therefore not the ADF record size; the exact nested field map still needs
+  analysis.
 - The reserve copy path also handles additional vector members at source
   offsets `+0x58/+0x60` and `+0x78/+0x80`; the complete live object map and
   nested animal element stride are not yet established.
