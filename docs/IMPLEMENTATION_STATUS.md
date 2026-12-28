@@ -9,6 +9,7 @@
 - Controller input supports a fallback reader for the game-owned pad handle (`scePadGetHandle` / `scePadReadState`) and a version-gated import hook on the game's `scePadReadState` call; it does not call `scePadInit` or `scePadOpen`.
 - Physical R1 + Square and navigation button edges are translated into menu-model events; when the game pad import hook is available, menu buttons are masked before the game receives that pad sample.
 - Menu state snapshots are mutex-protected for the renderer.
+- A CPU-side fur lookup and bounded seed search are implemented using the MIT Waypoint project's per-species/per-gender tables and documented MSVC LCG draw. This predicts fur from a serialized seed; it is not a live-animal setter and table compatibility with PS4 02.11 still needs validation.
 - A bounded PM4 scanner reconstructs GNM color-target dimensions and base addresses from DCB context-register writes, including validated indirect-buffer chains.
 - An ELF64 dynamic-relocation parser and v02.11-gated GNM flip hook are implemented. The hook can append a separate OSD8 compute DCB without editing the game's original DCBs; GPU completion markers guard reusable overlay resources. This path has passed SDK cross-build and host-side command-builder tests, but has not been validated on a PS4.
 
