@@ -18,7 +18,7 @@ all: build/COTWMenu.sprx
 build:
 	mkdir -p build
 
-build/main.o: src/main.c src/menu_model.h src/pad_input.h src/pad_worker.h src/overlay_gpu.h src/population_hook.h | build
+build/main.o: src/main.c src/menu_model.h src/pad_input.h src/pad_worker.h src/overlay_gpu.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
 build/fur_seed.o: src/fur_seed.c src/fur_seed.h | build
