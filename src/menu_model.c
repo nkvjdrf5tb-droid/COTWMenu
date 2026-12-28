@@ -4,15 +4,15 @@
 #define ENTRY_ACTION(name)       { name, COTW_ENTRY_ACTION, 0, 0 }
 #define ENTRY_INFO(name)         { name, COTW_ENTRY_READONLY, 0, 1 }
 
-/* Rare fur is applied during reserve load when the guarded hook is ready; other toggles are local preferences. */
+/* These two experimental animal toggles are applied by the v02.11 reserve hook when its exact signatures match. */
 static const cotw_menu_entry animal_entries[] = {
     ENTRY_TOGGLE("Rare fur on reserve load", 0),
-    ENTRY_TOGGLE("Wolf GO priority (local)", 1),
+    ENTRY_TOGGLE("Great One wolf (experimental)", 0),
     ENTRY_ACTION("Spawn animal"),
     ENTRY_ACTION("Great One controls"),
     ENTRY_ACTION("Species selection"),
     ENTRY_ACTION("Fur selection"),
-    ENTRY_INFO("Population files: not bound")
+    ENTRY_INFO("Reserve hook: version-gated")
 };
 
 static const cotw_menu_entry player_entries[] = {
