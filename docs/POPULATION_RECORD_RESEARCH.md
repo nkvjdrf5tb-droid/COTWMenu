@@ -18,7 +18,13 @@ All 26,960 animal records across the seven populated exports have a zero feature
 
 Community research projects report that bit 0 of `FeatureModifiers` represents the Great One flag and that changing this bit in an existing 32-byte record is a same-size population edit. A separate read-only tracker describes the field as containing Great One/scripted flags. Treat this as a strong research lead, not a verified runtime feature for this plugin.
 
-The MIT-licensed Waypoint project documents a deterministic fur draw recovered by disassembling AnimalPopulationScanner.exe: one MSVC LCG step (`seed * 0x343FD + 0x269EC3`), 15-bit mantissa extraction, then a weighted lookup by species and gender. Its 127-species table and hash mapping are included in `src/fur_tables.c` with attribution. The lookup is suitable for seed prediction, but the vendor scanner is not the PS4 game executable; confirm table compatibility with CUSA08661 02.11 before using a predicted seed to mutate live state.
+The MIT-licensed Waypoint project documents a deterministic fur draw recovered by disassembling AnimalPopulationScanner.exe: one MSVC LCG step (`seed * 0x343FD + 0x269EC3`), 15-bit mantissa extraction, then a weighted lookup by species and gender. Its 127-species table and hash mapping are included in `src/fur_tables.c` with attribution. The lookup is suitable for seed prediction, but the vendor scanner is not the PS4 game executable; confirm table compatibility with CUSA08661 02.11 before using a predicted seed to mutate live state. A separate Great One fur table is available for Grey Wolf (nine 25-weight variants, total 225) and is exposed only as a pure seed lookup.
+
+## Candidate live runtime mirrors (not verified)
+
+`src/population_data.h` defines candidate C++ vector and animal/group/population/reserve layouts so the rare-fur helper can be host-tested. The vector mirrors assume the common 0x20-byte allocator/begin/end/capacity representation. The candidate group, population, and reserve sizes are hypotheses from reverse-engineering leads; they have not been confirmed against the PS4 CUSA08661 02.11 process. The helper is deliberately not called by plugin startup or the menu until a live reserve pointer and every structure offset are validated.
+
+The helper only changes ordinary animals with known species/gender fur tables. It preserves animals with nonzero feature modifiers or a scripted flag so a special animal is not accidentally assigned an ordinary fur seed.
 
 ## Implementation constraints
 
