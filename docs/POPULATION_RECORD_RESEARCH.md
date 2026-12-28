@@ -92,9 +92,12 @@ patching the reserve-copy routine. When enabled in the menu, the hook can:
 
 - Set the externally researched Great One bit (bit 0) on at most one eligible
   male Grey Wolf record per reserve. The Grey Wolf hash `0xD15DFA04` is present in
-  the supplied population exports. This is explicitly experimental: the bit's
-  meaning is supported by external scanner research, but the PS4 v02.11 spawn
-  result has not been hardware-validated.
+  the supplied population exports. This is explicitly experimental: bit 0 is independently used as the Great One
+  flag by the open-source Universal Save Editor and great-cotw-one research,
+  and Great One trophy generation is male-only in that research. The PS4 v02.11
+  spawn result has not been hardware-validated. References: `Lucasifium/
+  universal-save-editor` (`src/fmt/adf_pop.rs`) and `OtavioProcopio/
+  great-cotw-one` (`research/reference/pop.py`).
 - Generate rare fur seeds for ordinary unflagged animals. The pass runs after
   Great One marking and skips every feature-modified or scripted record.
 
