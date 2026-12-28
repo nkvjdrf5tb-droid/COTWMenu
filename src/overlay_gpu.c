@@ -159,3 +159,26 @@ void cotw_overlay_gpu_shutdown(void)
     g_overlay_physical = 0;
     memset(g_overlay_slot_used, 0, sizeof(g_overlay_slot_used));
 }
+
+int cotw_overlay_gpu_append_tail(void *dcb, uint32_t *size,
+                                 const void *tail, uint32_t tail_bytes)
+{
+    if (!g_overlay_ready || !dcb || !size || !tail || !tail_bytes ||
+        (tail_bytes & 3u))
+        return 0;
+
+    for (unsigned i = 0; i < OVL_SLOT_COUNT; ++i) {
+        uint8_t *slot_dcb = g_overlay_memory + OVL_DCB_OFFSET +
+                            (size_t)i * OVL_SLOT_BYTES;
+        if (slot_dcb == (uint8_t *)dcb) {
+            if (*size > OVL_MARKER_OFFSET ||
+                tail_bytes > OVL_MARKER_OFFSET - *size)
+                return 0;
+            memcpy(slot_dcb + *size, tail, tail_bytes);
+            *size += tail_bytes;
+            __asm__ volatile("sfence" ::: "memory");
+            return 1;
+        }
+    }
+    return 0;
+}
