@@ -52,7 +52,8 @@ int main(void)
     dyn[4].d_tag = DT_RELA; dyn[4].d_un.d_ptr = (uintptr_t)rela;
     dyn[5].d_tag = DT_RELASZ; dyn[5].d_un.d_val = sizeof(Elf64_Rela);
     dyn[6].d_tag = DT_RELAENT; dyn[6].d_un.d_val = sizeof(Elf64_Rela);
-    dyn[7].d_tag = DT_NULL;\n    ph->p_filesz = 8 * sizeof(Elf64_Dyn);
+    dyn[7].d_tag = DT_NULL;
+    ph->p_filesz = 8 * sizeof(Elf64_Dyn);
 
     strcpy(str + 1, "sceGnmSubmitAndFlipCommandBuffers");
     sym[1].st_name = 1;
