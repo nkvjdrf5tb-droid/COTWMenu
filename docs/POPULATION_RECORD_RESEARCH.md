@@ -24,7 +24,7 @@ The MIT-licensed Waypoint project documents a deterministic fur draw recovered b
 
 `src/population_data.h` defines candidate C++ vector and animal/group/population/reserve layouts so the rare-fur helper can be host-tested. The vector mirrors assume the common 0x20-byte allocator/begin/end/capacity representation. The candidate group, population, and reserve sizes are hypotheses from reverse-engineering leads; they have not been confirmed against the PS4 CUSA08661 02.11 process. The helper is deliberately not called by plugin startup or the menu until a live reserve pointer and every structure offset are validated.
 
-The helper only changes ordinary animals with known species/gender fur tables. It preserves animals with nonzero feature modifiers or a scripted flag so a special animal is not accidentally assigned an ordinary fur seed.
+The pure transformer has two separate paths: ordinary rare-fur preference changes only animals with zero feature modifiers and no scripted flag; the Great One fur helper targets only records whose feature-modifier bit 0 is set, then assigns a Grey Wolf Great One seed for the requested variant. Both are host-tested against synthetic records only. Because bit 0 and the candidate runtime layouts are not validated on PS4 02.11, neither helper is called by plugin startup or the menu.
 
 ## Implementation constraints
 
