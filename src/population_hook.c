@@ -198,21 +198,20 @@ void cotw_population_hook_remove(void)
 {
     if (!g_hook_installed) return;
 
+    __atomic_store_n(&g_population_unloading, 1, __ATOMIC_RELEASE);
     if (write_code(g_target_address, g_original_bytes,
-                   sizeof(g_original_bytes), 0) != 0) {
-        klog("[COTWMenu] population hook restore failed; retaining trampoline\n");
+                   sizeof(g_original_bytes), g_target_old_protection) != 0) {
+        klog("[COTWMenu] population hook restore failed; retaining trampoline\\n");
         return;
     }
     g_hook_installed = 0;
 
-    for (unsigned waited = 0; waited < 2000u; ++waited) {
-        if (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE) == 0u)
-            break;
+    /* Let any thread that already fetched the entry jump reach the hook. */
+    sceKernelUsleep(10000);
+    while (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE) != 0u)
         sceKernelUsleep(1000);
-    }
 
-    if (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE) == 0u &&
-        g_trampoline && g_trampoline_size) {
+    if (g_trampoline && g_trampoline_size) {
         (void)sceKernelMunmap(g_trampoline, g_trampoline_size);
         g_trampoline = 0;
         g_trampoline_size = 0;
