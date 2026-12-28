@@ -227,7 +227,7 @@ int cotw_pm4_find_flip_tail(const uint32_t *dw, uint32_t nd,
 
     /* Retail GNM places its 64-dword PrepareFlip packet at the very end
      * of the final DCB. Match the validated libpsrender packet signature. */
-    if (!dw || !tail_offset || !tail_dwords || nd < 64u || nd > 65536u)
+    if (!dw || !tail_offset || !tail_dwords || nd < 64u)
         return 0;
 
     offset = nd - 64u;
