@@ -56,6 +56,8 @@ jobs:
           /tmp/test_menu_view
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/overlay_cmd.c tests/test_overlay_cmd.c -o /tmp/test_overlay_cmd
           /tmp/test_overlay_cmd
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/overlay_splice.c tests/test_overlay_splice.c -o /tmp/test_overlay_splice
+          /tmp/test_overlay_splice
 
       - name: Fetch GoldHEN Plugin SDK
         run: git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$RUNNER_TEMP/GoldHEN_Plugins_SDK"
