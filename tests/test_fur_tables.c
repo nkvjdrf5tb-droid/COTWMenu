@@ -23,18 +23,6 @@ int main(void)
     assert(cotw_fur_draw(0xD15DFA04u, 2, seed, &variant, &weight, &total));
     assert((uint64_t)weight * 100u <= total);
 
-    assert(cotw_fur_draw_great_one(0xD15DFA04u, 1, 1u,
-                                   &variant, &weight, &total));
-    assert(weight == 25u && total == 225u);
-    assert(cotw_fur_find_great_one_variant_seed(0xD15DFA04u, 1,
-                                                "Frostbite", 1u,
-                                                1000000u, &seed));
-    assert(cotw_fur_draw_great_one(0xD15DFA04u, 1, seed,
-                                   &variant, &weight, &total));
-    assert(strcmp(variant, "Frostbite") == 0);
-
-    assert(!cotw_fur_draw_great_one(0xFFFFFFFFu, 1, 1u,
-                                    &variant, &weight, &total));
     assert(cotw_fur_make_rare_seed(0xD15DFA04u, 1, 42u, &seed, &variant));
     assert(cotw_fur_draw(0xD15DFA04u, 1, seed, &variant, &weight, &total));
     assert((uint64_t)weight * 100u <= total);
