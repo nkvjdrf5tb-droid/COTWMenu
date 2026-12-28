@@ -55,7 +55,7 @@ typedef struct {
     uint8_t page;
     uint8_t selected;
     uint8_t visible;
-    uint8_t reserved;
+    uint8_t rare_fur_hook_ready;
     uint8_t toggles[COTW_MENU_PAGE_COUNT][COTW_MENU_MAX_ENTRIES];
     uint32_t revision;
 } cotw_menu_state;
