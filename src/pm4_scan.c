@@ -101,7 +101,7 @@ static void follow_indirect(scan_state *st, const uint32_t *body,
     dwords = body[2] & 0xFFFFFu;
     if (!base || !dwords || dwords > PM4_MAX_IB_DWORDS) return;
     bytes = (size_t)dwords * sizeof(uint32_t);
-    if (st->readable &&
+    if (!st->readable ||
         !st->readable((const void *)(uintptr_t)base, bytes, st->userdata))
         return;
     st->out->chains++;
@@ -197,7 +197,7 @@ int cotw_pm4_scan(void *const dcb_addresses[], const uint32_t dcb_sizes[],
         size_t bytes = dcb_sizes[i];
         if (!dcb_addresses[i] || bytes < 8u || (bytes & 3u))
             continue;
-        if (readable && !readable(dcb_addresses[i], bytes, userdata))
+        if (!readable || !readable(dcb_addresses[i], bytes, userdata))
             continue;
         scan_buffer(&state, (const uint32_t *)dcb_addresses[i],
                     (uint32_t)(bytes / sizeof(uint32_t)), 0);
