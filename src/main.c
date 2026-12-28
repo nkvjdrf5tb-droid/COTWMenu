@@ -1,76 +1,60 @@
-#include "Common.h"
-#include <fcntl.h>
+#include <stdio.h>
+#include <stddef.h>
 #include <stdint.h>
+#include "plugin_common.h"
 
-/*
- * COTWMenu bootstrap/load test.
- * GoldHEN's plugin loader requires exported plugin_load/plugin_unload
- * symbols plus plugin metadata. This remains a load test only:
- * no menu, game hooks, or animal-data changes are active.
- */
-
-__attribute__((visibility("default")))
-const char *g_pluginName = "COTWMenu";
-
-__attribute__((visibility("default")))
-const char *g_pluginDesc = "COTWMenu bootstrap load test";
-
-__attribute__((visibility("default")))
-const char *g_pluginAuth = "COTWMenu project";
-
-__attribute__((visibility("default")))
-uint32_t g_pluginVersion = 0x00000100;
+attr_public const char *g_pluginName = "COTWMenu";
+attr_public const char *g_pluginDesc = "COTWMenu bootstrap load test";
+attr_public const char *g_pluginAuth = "COTWMenu project";
+attr_public uint32_t g_pluginVersion = 0x00000100;
 
 static void write_load_marker(void)
 {
-    const char marker[] =
+    static const char marker[] =
         "COTWMenu loaded successfully.\n"
         "Target: CUSA08661 / game build 01.06\n"
         "GoldHEN plugin_load entry point executed.\n"
         "This is a bootstrap test; no in-game menu is active yet.\n";
 
-    int fd = open("/data/GoldHEN/COTWMenu_loaded.txt",
-                  O_WRONLY | O_CREAT | O_TRUNC, 0777);
+    /* Match GoldHEN's own loader: use sceKernel file APIs on /data. */
+    int32_t fd = sceKernelOpen("/data/GoldHEN/COTWMenu_loaded.txt",
+                               0x200 | 0x001, 0777);
     if (fd >= 0) {
-        (void)write(fd, marker, sizeof(marker) - 1);
-        close(fd);
-        klog("[COTWMenu] plugin_load marker written.\n");
+        (void)sceKernelWrite(fd, marker, sizeof(marker) - 1);
+        sceKernelClose(fd);
+        final_printf("[COTWMenu] marker written.\n");
     } else {
-        klog("[COTWMenu] plugin_load could not write marker.\n");
+        final_printf("[COTWMenu] sceKernelOpen marker failed: 0x%08x\n", fd);
     }
 }
 
-/* GoldHEN explicitly looks up and calls this exported symbol. */
-__attribute__((visibility("default")))
-int32_t plugin_load(int32_t argc, const char *argv[])
+int32_t attr_public plugin_load(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
+    final_printf("[COTWMenu] plugin_load executed.\n");
     write_load_marker();
-    klog("[COTWMenu] plugin_load executed.\n");
     return 0;
 }
 
-/* GoldHEN requires this exported symbol alongside plugin_load. */
-__attribute__((visibility("default")))
-int32_t plugin_unload(int32_t argc, const char *argv[])
+int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
-    klog("[COTWMenu] plugin_unload executed.\n");
+    final_printf("[COTWMenu] plugin_unload executed.\n");
     return 0;
 }
 
-int module_start(size_t args, const void *argp)
+s32 attr_module_hidden module_start(s64 argc, const void *args)
 {
+    (void)argc;
     (void)args;
-    (void)argp;
     return 0;
 }
 
-int module_stop(size_t args, const void *argp)
+s32 attr_module_hidden module_stop(s64 argc, const void *args)
 {
+    (void)argc;
     (void)args;
-    (void)argp;
     return 0;
 }
