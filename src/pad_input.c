@@ -31,3 +31,15 @@ cotw_input cotw_pad_translate(const OrbisPadData *pad,
     if (pressed & ORBIS_PAD_BUTTON_L1) return COTW_INPUT_PREV_PAGE;
     return COTW_INPUT_NONE;
 }
+
+void cotw_pad_neutralize(OrbisPadData *pad)
+{
+    if (!pad) return;
+    pad->buttons = 0;
+    pad->leftStick.x = 128;
+    pad->leftStick.y = 128;
+    pad->rightStick.x = 128;
+    pad->rightStick.y = 128;
+    pad->analogButtons.l2 = 0;
+    pad->analogButtons.r2 = 0;
+}
