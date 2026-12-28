@@ -67,28 +67,28 @@ int main(void)
     assert(dcb[65] == (uint32_t)(uintptr_t)&marker);
     assert(dcb[67] == 1u && dcb[68] == 0u);
 
-    /* 720p uses the shader's 1.5x source step and a centered viewport. */
+    /* 720p selects a 1.75x source step and centers the 1088px source panel. */
     target.width = 1280u;
     target.height = 720u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
                                   shader, &marker, dcb, &size) == 1);
-    assert(table[138] == ((2u << 12) | (2u << 16)));
-    assert(dcb[43] == 160u && dcb[44] == 90u);
+    assert(table[138] == (91u | (3u << 12) | (49u << 16)));
+    assert(dcb[43] == 138u && dcb[44] == 78u);
 
     /* 900p chooses the 1.25x step; 4K keeps the native panel centered. */
     target.width = 1600u;
     target.height = 900u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
                                   shader, &marker, dcb, &size) == 1);
-    assert(table[138] == (32u | (1u << 12) | (21u << 16)));
-    assert(dcb[43] == 192u && dcb[44] == 108u);
+    assert(table[138] == (32u | (1u << 12) | (14u << 16)));
+    assert(dcb[43] == 192u && dcb[44] == 109u);
 
     target.width = 3840u;
     target.height = 2160u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
                                   shader, &marker, dcb, &size) == 1);
-    assert(table[138] == (960u | (544u << 16)));
-    assert(dcb[43] == 240u && dcb[44] == 134u);
+    assert(table[138] == (960u | (536u << 16)));
+    assert(dcb[43] == 240u && dcb[44] == 136u);
 
     target.width = 2048u;
     target.height = 1088u;
