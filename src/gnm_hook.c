@@ -7,6 +7,7 @@
 #include "elf_imports.h"
 #include "gnm_hook.h"
 #include "pm4_runtime.h"
+#include "pm4_scan.h"
 #include "overlay_gpu.h"
 #include "pad_worker.h"
 
@@ -150,26 +151,38 @@ static int32_t gnm_submit_flip_hook(
     uint32_t display_index, uint32_t flip_mode, int64_t flip_arg)
 {
     cotw_pm4_scan_result scan;
-    gnm_submit_flip_fn original = g_original_submit;
     void *augmented_dcb[17];
     uint32_t augmented_sizes[17];
     void *augmented_ccb[17];
     uint32_t augmented_ccb_sizes[17];
     void **submit_dcb = dcb_addresses;
     uint32_t *submit_sizes = dcb_sizes;
+    void **submit_ccb = ccb_addresses;
+    uint32_t *submit_ccb_sizes = ccb_sizes;
     uint32_t submit_count = count;
     void *prepared_overlay_dcb = 0;
     int overlay_prepared = 0;
 
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    gnm_submit_flip_fn original = g_original_submit;
 
-    if (original && cotw_pm4_scan_submit(dcb_addresses, dcb_sizes,
-                                         count, &scan)) {
-        if (scan.has_last_slot0) {
+    /* Only splice when the final DCB contains a validated flip packet.
+     * The flip packet is moved after the overlay shader, never submitted
+     * ahead of it. The game's DCB bytes themselves remain untouched. */
+    if (original && dcb_addresses && dcb_sizes && count > 0u && count <= 16u &&
+        cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan) &&
+        scan.has_last_slot0) {
+        uint32_t tail_offset = 0, tail_dwords = 0;
+        uint32_t last = count - 1u;
+        if ((dcb_sizes[last] & 3u) == 0u &&
+            mapped_readable(dcb_addresses[last], dcb_sizes[last], 0) &&
+            cotw_pm4_find_flip_tail((const uint32_t *)dcb_addresses[last],
+                                   dcb_sizes[last] / 4u,
+                                   &tail_offset, &tail_dwords)) {
             cotw_pm4_target target = scan.last_slot0;
             void *overlay_dcb = 0;
             uint32_t overlay_size = 0;
-            cotw_pm4_target_disable_compression(&target);
+
             if (g_target_mutex_ready) {
                 (void)scePthreadMutexLock(&g_target_mutex);
                 g_last_target = target;
@@ -177,42 +190,57 @@ static int32_t gnm_submit_flip_hook(
                 (void)scePthreadMutexUnlock(&g_target_mutex);
             }
 
-            /* Append a separate overlay DCB only to ordinary flip submits.
-             * The original game buffers and CCBs are never edited in place. */
-            if (flip_mode == 1u && count > 0u && count < 16u &&
-                cotw_overlay_gpu_prepare(&target, &overlay_dcb,
+            if (cotw_overlay_gpu_prepare(&target, &overlay_dcb,
                                          &overlay_size) &&
-                overlay_dcb && overlay_size) {
+                overlay_dcb && overlay_size &&
+                cotw_overlay_gpu_append_tail(
+                    overlay_dcb, &overlay_size,
+                    (const uint8_t *)dcb_addresses[last] +
+                        (size_t)tail_offset * sizeof(uint32_t),
+                    tail_dwords * sizeof(uint32_t))) {
                 for (uint32_t i = 0; i < count; ++i) {
                     augmented_dcb[i] = dcb_addresses[i];
                     augmented_sizes[i] = dcb_sizes[i];
                 }
-                prepared_overlay_dcb = overlay_dcb;
-                overlay_prepared = 1;
-                augmented_dcb[count] = overlay_dcb;
-                augmented_sizes[count] = overlay_size;
-                submit_dcb = augmented_dcb;
-                submit_sizes = augmented_sizes;
+
                 if (ccb_addresses) {
                     for (uint32_t i = 0; i < count; ++i)
                         augmented_ccb[i] = ccb_addresses[i];
-                    augmented_ccb[count] = 0;
-                    ccb_addresses = augmented_ccb;
+                    if (tail_offset != 0u) augmented_ccb[count] = 0;
+                    submit_ccb = augmented_ccb;
                 }
                 if (ccb_sizes) {
                     for (uint32_t i = 0; i < count; ++i)
                         augmented_ccb_sizes[i] = ccb_sizes[i];
-                    augmented_ccb_sizes[count] = 0;
-                    ccb_sizes = augmented_ccb_sizes;
+                    if (tail_offset != 0u) augmented_ccb_sizes[count] = 0;
+                    submit_ccb_sizes = augmented_ccb_sizes;
                 }
-                submit_count = count + 1u;
+
+                if (tail_offset != 0u) {
+                    augmented_sizes[last] = tail_offset * sizeof(uint32_t);
+                    augmented_dcb[count] = overlay_dcb;
+                    augmented_sizes[count] = overlay_size;
+                    submit_count = count + 1u;
+                } else {
+                    /* The DCB consisted only of the flip packet. */
+                    augmented_dcb[last] = overlay_dcb;
+                    augmented_sizes[last] = overlay_size;
+                }
+
+                submit_dcb = augmented_dcb;
+                submit_sizes = augmented_sizes;
+                prepared_overlay_dcb = overlay_dcb;
+                overlay_prepared = 1;
+            } else if (overlay_dcb) {
+                cotw_overlay_gpu_cancel(overlay_dcb);
             }
         }
     }
 
     int32_t result = original
-        ? original(submit_count, submit_dcb, submit_sizes, ccb_addresses,
-                   ccb_sizes, video_handle, display_index, flip_mode, flip_arg)
+        ? original(submit_count, submit_dcb, submit_sizes, submit_ccb,
+                   submit_ccb_sizes, video_handle, display_index, flip_mode,
+                   flip_arg)
         : -1;
     if (overlay_prepared && result < 0)
         cotw_overlay_gpu_cancel(prepared_overlay_dcb);
