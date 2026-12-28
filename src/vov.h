@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 #define VOV_W        1920u                 // panel width in px (multiple of 16)
-#define VOV_MAX_H    1088u                 // max panel height in px
+#define VOV_MAX_H    1072u                 // max panel height in px
 #define VOV_PIX_SZ   (VOV_W * VOV_MAX_H)  // one bitmap
 #define VOV_PAL_SZ   1024u                // 256 x BGRA8
 #define VOV_BUF_SZ   (VOV_PAL_SZ + VOV_PIX_SZ)
