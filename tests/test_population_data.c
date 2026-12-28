@@ -4,6 +4,15 @@
 #include "population_data.h"
 #include "fur_tables.h"
 
+static int deny_writes(const void *address, size_t bytes, int writable,
+                       void *userdata)
+{
+    (void)address;
+    (void)bytes;
+    (void)userdata;
+    return !writable;
+}
+
 int main(void)
 {
     cotw_population_reserve_runtime reserve;
@@ -77,6 +86,13 @@ int main(void)
     assert((animals[1].feature_modifiers & 1u) != 0u);
     assert(animals[4].feature_modifiers == 2u);
     assert(cotw_population_mark_great_one_wolf_checked(&reserve, 0, 0) == 0u);
+
+    for (size_t i = 0; i < 5; ++i)
+        animals[i].feature_modifiers = 0u;
+    assert(cotw_population_mark_great_one_wolf_checked(
+               &reserve, deny_writes, 0) == 0u);
+    for (size_t i = 0; i < 5; ++i)
+        assert(animals[i].feature_modifiers == 0u);
 
     population.name_hash_id = 0x12345678u;
     for (size_t i = 0; i < 5; ++i)
