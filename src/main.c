@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <Common.h>
 #include "menu_model.h"
+#include "pad_input.h"
 
 #define attr_public __attribute__((visibility("default")))
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
@@ -15,6 +16,14 @@ attr_public uint32_t g_pluginVersion = 0x00000200;
 
 /* Shared model state for the future controller and renderer layers. */
 static cotw_menu_state g_menu;
+static uint32_t g_previous_buttons;
+
+/* Called by the game-frame/input hook after sampling the DS4 state. */
+attr_public void cotw_menu_on_pad_sample(const OrbisPadData *pad)
+{
+    cotw_input input = cotw_pad_translate(pad, &g_previous_buttons, g_menu.visible);
+    if (input != COTW_INPUT_NONE) (void)cotw_menu_input(&g_menu, input);
+}
 
 static void write_marker(const char *path, const char *message)
 {
@@ -33,6 +42,7 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
     (void)argc;
     (void)argv;
     cotw_menu_init(&g_menu);
+    g_previous_buttons = 0;
     final_printf("menu model initialized: %u pages; open chord R1 + Square\n",
                  (unsigned)COTW_MENU_PAGE_COUNT);
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
