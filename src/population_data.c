@@ -74,6 +74,11 @@ size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve)
                 const char *variant = 0;
                 uint32_t weight = 0, total = 0, replacement = 0;
                 uint32_t salt;
+                /* Preserve Great Ones and scripted animals: they use separate
+                 * appearance tables and must never receive a normal-fur seed. */
+                if (animals[a].feature_modifiers != 0u ||
+                    animals[a].is_scripted != 0u)
+                    continue;
                 if (cotw_fur_draw(population->name_hash_id, animals[a].gender,
                                   animals[a].visual_variation_seed,
                                   &variant, &weight, &total) &&
