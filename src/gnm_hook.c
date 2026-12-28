@@ -353,7 +353,7 @@ int cotw_gnm_hook_install(void)
             "libSceGnmDriver.sprx", 0, 0, 0, 0, &module_result);
         if (g_gnm_module < 0) return -5;
     }
-    if (sceKernelDlsym(g_gnm_module, "xbxNatawohc",
+    if (sceKernelDlsym(g_gnm_module, "sceGnmSubmitAndFlipCommandBuffers",
                        &gnm_export) < 0 || !gnm_export)
         return -6;
     g_original_submit = (gnm_submit_flip_fn)gnm_export;
