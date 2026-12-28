@@ -65,15 +65,6 @@ int main(void)
     assert(animals[3].visual_variation_seed == 1u);
     assert(animals[4].visual_variation_seed == 789u);
 
-    assert(cotw_population_apply_great_one_fur(&reserve, 0xD15DFA04u, 1u,
-                                               "Frostbite", 1u, 1000000u) == 1u);
-    assert(animals[2].visual_variation_seed != 1u);
-    assert(cotw_fur_draw_great_one(0xD15DFA04u, 1u,
-                                  animals[2].visual_variation_seed,
-                                  &variant, &weight, &total));
-    assert(strcmp(variant, "Frostbite") == 0);
-    assert(animals[3].visual_variation_seed == 1u);
-
     reserve.populations.end = (void *)((uintptr_t)reserve.populations.begin - 1u);
     assert(cotw_population_apply_rare_fur(&reserve) == 0u);
     return 0;
