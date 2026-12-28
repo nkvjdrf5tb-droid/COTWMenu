@@ -19,7 +19,7 @@ enum { VOV_TEXT, VOV_TOGGLE, VOV_SEGMENTS };   // value kinds: plain text, ON/OF
 enum { VOV_TAG_NONE, VOV_TAG_ACTIVE, VOV_TAG_READY, VOV_TAG_INERT, VOV_TAG_LIMITED };
 
 typedef struct {
-    char label[28];
+    char label[40];
     char value[24];       // VOV_TEXT
     int kind, on, pct;    // VOV_TOGGLE uses on, VOV_SEGMENTS uses pct
     int tag;              // VOV_TAG_*: ACTIVE (blue), READY (ink), INERT and LIMITED (red); NONE draws nothing
