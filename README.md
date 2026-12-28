@@ -1,21 +1,18 @@
 # COTWMenu
 
-A PS4 GoldHEN plugin project for **theHunter: Call of the Wild** (CUSA08661).
+PS4 plugin project for **theHunter: Call of the Wild**.
 
-## Goal
-
-Build a real in-game menu plugin for the PS4 version of the game. The long-term research target includes animal information and rare-fur features.
+- Target title ID: `CUSA08661`
+- Target game version: `01.06`
+- Console environment: PS4 14.05 / GoldHEN 2.4b19.2
+- Intended install filename: `COTWMenu.sprx`
 
 ## Current stage
 
-The GitHub Actions workflow checks that the OpenOrbis PS4 toolchain can build the upstream GoldHEN hook SDK. This is a toolchain validation step only; it does **not** produce the COTW menu or an installable `COTWMenu.sprx`.
+The repository now contains a real GoldHEN PRX entry point and a remote PS4 cross-build workflow. The first SPRX artifact is a **load/bootstrap test only**: it logs when GoldHEN loads and unloads it. It does not yet draw an in-game menu, hook COTW functions, or alter animal data.
 
-Game-specific rendering, controller input, and memory hooks still need to be reverse-engineered and verified for game version 01.06. No placeholder plugin will be presented as a working menu.
+The build is intentionally not labelled as a finished menu. Next engineering work is to establish a safe PS4 rendering/input path, then add the overlay and only later game-version-specific hooks.
 
-See [reverse-engineering status](docs/RESEARCH_STATUS.md).
+## Build
 
-## Target environment
-
-- PS4 title ID: `CUSA08661`
-- Game version observed: `01.06`
-- GoldHEN: `2.4b19.2`
+GitHub Actions builds the SPRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. See the Actions artifacts for the output.
