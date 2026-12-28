@@ -352,7 +352,7 @@ int cotw_gnm_hook_install(void)
             "libSceGnmDriver.sprx", 0, 0, 0, 0, &module_result);
         if (g_gnm_module < 0) return -5;
     }
-    if (sceKernelDlsym(g_gnm_module, "sceGnmSubmitAndFlipCommandBuffers",
+    if (sceKernelDlsym(g_gnm_module, "xbxNatawohc",
                        &gnm_export) < 0 || !gnm_export)
         return -6;
     g_original_submit = (gnm_submit_flip_fn)gnm_export;
@@ -401,7 +401,7 @@ int cotw_gnm_hook_install(void)
         uintptr_t *pad_found[COTW_MAX_GNM_IMPORTS] = {0};
         size_t pad_found_count = cotw_elf_find_import_slots(
             (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
-            "scePadReadState", pad_found, COTW_MAX_GNM_IMPORTS,
+            "YndgXqQVV7c", pad_found, COTW_MAX_GNM_IMPORTS,
             mapped_readable, 0);
         size_t pad_patched = 0;
         void *pad_export = 0;
