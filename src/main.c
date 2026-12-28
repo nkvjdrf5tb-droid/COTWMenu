@@ -49,11 +49,13 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
             cotw_pad_worker_stop();
         }
     }
-    final_printf("pad=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4); open chord R1 + Square\n",
-                 pad_rc, gpu_rc, hook_rc);
+    final_printf("pad=%d population=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4); open chord R1 + Square\n",
+                 pad_rc, population_rc, gpu_rc, hook_rc);
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                  hook_rc == 7
-                    ? "COTWMenu loaded; GNM, pad, and VideoOut hooks installed.\n"
+                    ? (population_rc > 0
+                        ? "COTWMenu loaded; overlay and reserve-load rare-fur hooks installed.\n"
+                        : "COTWMenu loaded; overlay active; reserve-load rare-fur hook unavailable.\n")
                     : "COTWMenu loaded; required overlay hooks incomplete; no in-game menu is active.\n");
     return 0;
 }
