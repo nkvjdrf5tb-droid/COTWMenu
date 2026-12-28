@@ -65,6 +65,7 @@ int main(void)
     assert(dcb[63] == 0xC0044700u);
     assert(dcb[64] == 0x528u);
     assert(dcb[65] == (uint32_t)(uintptr_t)&marker);
+    assert(dcb[67] == 1u && dcb[68] == 0u);
 
     /* 720p uses the shader's 1.5x source step and a centered viewport. */
     target.width = 1280u;
