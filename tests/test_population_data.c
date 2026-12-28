@@ -95,6 +95,7 @@ int main(void)
 
     for (size_t i = 0; i < 5; ++i)
         animals[i].feature_modifiers = 0u;
+    animals[1].gender = 1u;
     assert(cotw_population_mark_great_one_wolf_checked(
                &reserve, deny_writes, 0) == 0u);
     for (size_t i = 0; i < 5; ++i)
