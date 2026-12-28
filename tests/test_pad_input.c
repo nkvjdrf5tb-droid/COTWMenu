@@ -47,5 +47,8 @@ int main(void)
     assert(neutral.leftStick.x == 128 && neutral.leftStick.y == 128);
     assert(neutral.rightStick.x == 128 && neutral.rightStick.y == 128);
     assert(neutral.analogButtons.l2 == 0 && neutral.analogButtons.r2 == 0);
+    assert(neutral.orientation[0] == 0.0f && neutral.orientation[1] == 0.0f &&
+           neutral.orientation[2] == 0.0f && neutral.orientation[3] == 1.0f);
+    assert(neutral.acceleration[0] == 0.0f && neutral.angularVelocity[0] == 0.0f);
     return 0;
 }
