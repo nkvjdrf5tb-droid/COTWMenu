@@ -165,6 +165,36 @@ static int text_w(const VovFont *f, const char *s, int track)
     return w > 0 ? w - track : 0;
 }
 
+static int text_w_scaled(const VovFont *f, const char *s, int track, int scale)
+{
+    return text_w(f, s, track) * scale;
+}
+
+static int text_scaled(Canvas *c, const VovFont *f, int x, int y, const char *s,
+                       int fg, int bg, int track, int max_x, int scale)
+{
+    int base = 16 + pair(c, fg, bg) * 16;
+    while (*s) {
+        const VovGlyph *g = glyph(f, next_cp(&s));
+        if (!g) continue;
+        int adv = g->adv * scale;
+        if (max_x && x + adv > max_x) break;
+        const uint8_t *bits = f->bits + g->off;
+        for (int j = 0; j < g->h * scale; ++j) {
+            int py = y + g->y * scale + j;
+            if (py < 0 || py >= (int)c->h) continue;
+            for (int i = 0; i < g->w * scale; ++i) {
+                int px = x + g->x * scale + i;
+                if (px < 0 || px >= (int)c->w) continue;
+                unsigned coverage = bits[(j / scale) * g->w + (i / scale)] >> 4;
+                if (coverage) c->pix[(size_t)py * c->w + px] = (uint8_t)(base + coverage);
+            }
+        }
+        x += (g->adv + track) * scale;
+    }
+    return x;
+}
+
 // Draws text with its baseline at y; bg is the colour under the text (for antialiasing). Returns the end x.
 static int text(Canvas *c, const VovFont *f, int x, int y, const char *s, int fg, int bg, int track, int max_x)
 {
@@ -264,108 +294,197 @@ static void fit_words(char *s, int w)
 }
 
 // Left edge of a row's value (pill, squares or right-aligned text), as drawn by vov_menu.
-static int row_value_x(const VovRow *r, int W, int PAD)
+static int row_value_x(const VovRow *r, int W, int PAD, int scale)
 {
-    if (r->kind == VOV_TOGGLE) return W - PAD - (text_w(&vov_mono20, r->on ? "ON" : "OFF", 1) + 28);
-    if (r->kind == VOV_SEGMENTS) return W - PAD - (6 * 16 + 5 * 4);
+    if (r->kind == VOV_TOGGLE)
+        return W - PAD - (text_w_scaled(&vov_mono20, r->on ? "ON" : "OFF", 1, scale) + 28 * scale);
+    if (r->kind == VOV_SEGMENTS) return W - PAD - (6 * 16 * scale + 5 * 4 * scale);
     char v[28]; upper(v, r->value, sizeof(v));
-    return W - PAD - text_w(&vov_mono20, v, 1);
+    return W - PAD - text_w_scaled(&vov_mono20, v, 1, scale);
 }
 
-int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix, unsigned *w, unsigned *h)
+static void fit_words_scaled(char *s, int width, int scale)
+{
+    size_t n = slen(s);
+    while (n && text_w_scaled(&vov_mono20, s, 1, scale) > width) {
+        size_t k = n;
+        while (k && s[k - 1] != ' ') k--;
+        if (!k) k = n;
+        s[--k] = 0;
+        while (k && (s[k - 1] == ' ' || s[k - 1] == '-' ||
+                     s[k - 1] == ':' || s[k - 1] == ',')) s[--k] = 0;
+        n = k;
+    }
+}
+
+int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix,
+             unsigned *w, unsigned *h)
 {
     if (!g_mem) return 0;
-    const int W = (int)VOV_W, PAD = 24, HEAD = m->status[0] || m->nrows ? 168 : 152 /* the rows of a menu stay where they are, whatever its line says */, FOOT = m->note[0] ? 84 : 56;
+    const int W = (int)VOV_W;
+    const int scale = m->full_screen ? 2 : 1;
+    const int PAD = 24 * scale;
+    const int HEAD = m->full_screen ? 340 : (m->status[0] || m->nrows ? 168 : 152);
+    const int FOOT = m->full_screen ? 160 : (m->note[0] ? 84 : 56);
     int total = m->nrows > 16 ? 16 : m->nrows;
-    int nrows = total, ROW = 58;
-    if (nrows && HEAD + nrows * ROW + FOOT > (int)g_max_h) {   // 11+ rows, or small overlay memory: shorter rows
+    int nrows = total, ROW = 58 * scale;
+
+    if (m->full_screen && nrows) {
+        int fill_row = ((int)g_max_h - HEAD - FOOT) / nrows;
+        if (fill_row > ROW) ROW = fill_row;
+        if (ROW > 180) ROW = 180;
+        if (ROW < 32 * scale) {
+            ROW = 32 * scale;
+            nrows = ((int)g_max_h - HEAD - FOOT) / ROW;
+        }
+    } else if (nrows && HEAD + nrows * ROW + FOOT > (int)g_max_h) {
         int min_row = nrows > 11 ? 32 : 40;
         ROW = ((int)g_max_h - HEAD - FOOT) / nrows;
-        if (ROW < min_row) { ROW = min_row; nrows = ((int)g_max_h - HEAD - FOOT) / ROW; }
+        if (ROW < min_row) {
+            ROW = min_row;
+            nrows = ((int)g_max_h - HEAD - FOOT) / ROW;
+        }
     }
+
     int first = 0;
     if (total > nrows && nrows > 0) {
         first = m->sel - nrows / 2;
         if (first < 0) first = 0;
         if (first > total - nrows) first = total - nrows;
     }
+
     unsigned content_h = (unsigned)(HEAD + nrows * ROW + FOOT);
     unsigned H = m->full_screen ? g_max_h : ((content_h + 15u) & ~15u);
     if (H > g_max_h) H = g_max_h;
     int yoff = m->full_screen ? ((int)H - (int)content_h) / 2 : 0;
-    static VovMenu key; key = *m;   // only what is shown: the fps numbers are drawn rounded to 10
-    key.out_fps_x10 = (m->out_fps_x10 + 5) / 10 * 10; key.game_fps_x10 = (m->game_fps_x10 + 5) / 10 * 10;
+
+    static VovMenu key;
+    key = *m;
+    key.out_fps_x10 = (m->out_fps_x10 + 5) / 10 * 10;
+    key.game_fps_x10 = (m->game_fps_x10 + 5) / 10 * 10;
     uint32_t hs = hash(&key, sizeof(key)) ^ 0x4D454E55u;
     int buf = pick(hs);
     Canvas c; c.w = W; c.h = H;
+
     if (!g_hash[buf]) {
         canvas_begin(&c, buf, (unsigned)W, H);
         int bottom = yoff + (int)content_h;
         if (m->full_screen) rect(&c, 0, 0, W, (int)H, C_INK);
         rect(&c, 0, yoff, W, HEAD, C_YELLOW);
+
         char line[64], t[44];
-        int x = PAD;
-        upper(t, m->title[0] ? m->title : "GAME", sizeof(t));
-        const int room = W - 2 * PAD - 70;
-        fit_words(t, room);
-        text(&c, &vov_mono20, PAD, yoff + 40, t, C_INK, C_YELLOW, 1, W - PAD - 70);
-        mark(&c, W - PAD - 56, yoff + 22, 14);
+        upper(t, m->title[0] ? m->title : "THE HUNTER", sizeof(t));
+        const int room = W - 2 * PAD - 70 * scale;
+        fit_words_scaled(t, room, scale);
+        text_scaled(&c, &vov_mono20, PAD, yoff + 40 * scale, t,
+                    C_INK, C_YELLOW, 1, W - PAD - 70 * scale, scale);
+        mark(&c, W - PAD - 56 * scale, yoff + 22 * scale, 14 * scale);
+
         if (m->show_fps) {
             fmt_x10(line, (m->out_fps_x10 + 5) / 10 * 10, 0);
-            x = text(&c, &vov_big84, PAD - 4, yoff + 134, line, C_INK, C_YELLOW, -2, 0);
-            char from[24] = "FROM "; fmt_x10(from + 5, (m->game_fps_x10 + 5) / 10 * 10, 0);
-            if (key.out_fps_x10 != key.game_fps_x10) text(&c, &vov_mono20, x + 12, yoff + 130, from, C_INK, C_YELLOW, 1, 0);
+            int x = text(&c, &vov_big84, PAD - 4, yoff + 134, line,
+                         C_INK, C_YELLOW, -2, 0);
+            char from[24] = "FROM ";
+            fmt_x10(from + 5, (m->game_fps_x10 + 5) / 10 * 10, 0);
+            if (key.out_fps_x10 != key.game_fps_x10)
+                text(&c, &vov_mono20, x + 12, yoff + 130, from,
+                     C_INK, C_YELLOW, 1, 0);
+        } else {
+            upper(t, m->section[0] ? m->section : "MENU", sizeof(t));
+            text_scaled(&c, &vov_text25, PAD - 8, yoff + 258, t,
+                        C_INK, C_YELLOW, 0, W - PAD, scale);
         }
-        if (m->status[0]) { upper(t, m->status, sizeof(t)); text(&c, &vov_mono20, PAD, yoff + 158, t, C_INK, C_YELLOW, 0, W - PAD); }
+
+        if (m->status[0]) {
+            upper(t, m->status, sizeof(t));
+            text_scaled(&c, &vov_mono20, PAD, yoff + 310, t,
+                        C_INK, C_YELLOW, 0, W - PAD, scale);
+        }
+
         for (int i = 0; i < nrows; i++) {
             int ri = first + i;
             const VovRow *r = &m->rows[ri];
-            int y = yoff + HEAD + i * ROW, sel = ri == m->sel, bg = sel ? C_SEL : C_CREAM;
+            int y = yoff + HEAD + i * ROW;
+            int sel = ri == m->sel, bg = sel ? C_SEL : C_CREAM;
             rect(&c, 0, y, W, ROW, bg);
-            if (sel) rect(&c, 0, y, 6, ROW, C_INK);
-            int ty = y + ROW / 2 + 9;
-            int bx = text(&c, &vov_text25, PAD, ty, sel ? "› " : "", C_INK, bg, 0, 0);
-            int lmax = W / 2 + 40;
-            if (r->tag > VOV_TAG_NONE && r->tag <= VOV_TAG_LIMITED) {   // state word, right-aligned 12 px left of the value
+            if (sel) rect(&c, 0, y, 12 * scale, ROW, C_INK);
+            int ty = y + ROW / 2 + 9 * scale;
+            int bx = text_scaled(&c, &vov_text25, PAD, ty,
+                                 sel ? "> " : "", C_INK, bg, 0, 0, scale);
+            int lmax = W / 2 + 40 * scale;
+
+            if (r->tag > VOV_TAG_NONE && r->tag <= VOV_TAG_LIMITED) {
                 static const char *const words[5] = { "", "ACTIVE", "READY", "INERT", "LIMITED" };
                 static const int cols[5] = { C_INK, C_BLUE, C_INK, C_RED, C_RED };
-                const char *w = words[r->tag];
-                int tx = row_value_x(r, W, PAD) - 12 - text_w(&vov_mono20, w, 1);
-                text(&c, &vov_mono20, tx, ty - 1, w, cols[r->tag], bg, 1, 0);
-                lmax = tx - 8;
+                const char *word = words[r->tag];
+                int tx = row_value_x(r, W, PAD, scale) - 12 * scale -
+                         text_w_scaled(&vov_mono20, word, 1, scale);
+                text_scaled(&c, &vov_mono20, tx, ty - scale, word,
+                            cols[r->tag], bg, 1, 0, scale);
+                lmax = tx - 8 * scale;
             }
-            text(&c, &vov_text25, bx, ty, r->label, C_INK, bg, 0, lmax);
+
+            text_scaled(&c, &vov_text25, bx, ty, r->label,
+                        C_INK, bg, 0, lmax, scale);
+
             if (r->kind == VOV_TOGGLE) {
-                const char *v = r->on ? "ON" : "OFF";
-                int tw = text_w(&vov_mono20, v, 1), pw = tw + 28, px = W - PAD - pw, py = y + (ROW - 30) / 2;
-                rect(&c, px, py, pw, 30, r->on ? C_RED : C_GREY); round_corners(&c, px, py, pw, 30, 15);
-                for (int j = py; j < py + 30; j++) for (int k = px; k < px + pw; k++)   // corners show the row colour
-                    if (c.pix[(size_t)j * c.w + k] == C_NONE) c.pix[(size_t)j * c.w + k] = (uint8_t)bg;
-                text(&c, &vov_mono20, px + 14, py + 22, v, r->on ? C_INK : C_CREAM, r->on ? C_RED : C_GREY, 1, 0);
+                const char *value = r->on ? "ON" : "OFF";
+                int tw = text_w_scaled(&vov_mono20, value, 1, scale);
+                int pw = tw + 28 * scale, ph = 30 * scale;
+                int px = W - PAD - pw, py = y + (ROW - ph) / 2;
+                rect(&c, px, py, pw, ph, r->on ? C_RED : C_GREY);
+                round_corners(&c, px, py, pw, ph, 15 * scale);
+                for (int j = py; j < py + ph; j++)
+                    for (int k = px; k < px + pw; k++)
+                        if (c.pix[(size_t)j * c.w + k] == C_NONE)
+                            c.pix[(size_t)j * c.w + k] = (uint8_t)bg;
+                text_scaled(&c, &vov_mono20, px + 14 * scale,
+                            py + 22 * scale, value,
+                            r->on ? C_INK : C_CREAM,
+                            r->on ? C_RED : C_GREY, 1, 0, scale);
             } else if (r->kind == VOV_SEGMENTS) {
-                int n = (r->pct * 6 + 50) / 100, s = 16, gap = 4, x0 = W - PAD - (6 * s + 5 * gap);
+                int n = (r->pct * 6 + 50) / 100;
+                int side = 16 * scale, gap = 4 * scale;
+                int x0 = W - PAD - (6 * side + 5 * gap);
                 for (int k = 0; k < 6; k++) {
-                    int sx = x0 + k * (s + gap), sy = y + (ROW - s) / 2;
-                    if (k < n) rect(&c, sx, sy, s, s, C_BLUE); else frame(&c, sx, sy, s, s, 2, C_INK);
+                    int sx = x0 + k * (side + gap);
+                    int sy = y + (ROW - side) / 2;
+                    if (k < n) rect(&c, sx, sy, side, side, C_BLUE);
+                    else frame(&c, sx, sy, side, side, 2 * scale, C_INK);
                 }
             } else {
-                char v[28]; upper(v, r->value, sizeof(v));
-                int tw = text_w(&vov_mono20, v, 1);
-                text(&c, &vov_mono20, W - PAD - tw, ty - 1, v, C_INK, bg, 1, 0);
+                char value[28]; upper(value, r->value, sizeof(value));
+                int tw = text_w_scaled(&vov_mono20, value, 1, scale);
+                text_scaled(&c, &vov_mono20, W - PAD - tw, ty - scale,
+                            value, C_INK, bg, 1, 0, scale);
             }
-            if (i + 1 < nrows && !sel && (ri + 1) != m->sel) rect(&c, PAD, y + ROW - 2, W - 2 * PAD, 2, C_INK);
+
+            if (i + 1 < nrows && !sel && (ri + 1) != m->sel)
+                rect(&c, PAD, y + ROW - 2 * scale,
+                     W - 2 * PAD, 2 * scale, C_INK);
         }
+
         int fy = yoff + HEAD + nrows * ROW;
         rect(&c, 0, fy, W, (int)H - fy, C_INK);
-        text(&c, &vov_mono20, PAD, fy + 35, m->hints, C_CREAM, C_INK, 1, W - PAD);
-        if (m->note[0]) { upper(t, m->note, sizeof(t)); text(&c, &vov_mono20, PAD, fy + 67, t, C_YELLOW, C_INK, 0, W - PAD); }
+        text_scaled(&c, &vov_mono20, PAD, fy + 35 * scale,
+                    m->hints, C_CREAM, C_INK, 1, W - PAD, scale);
+        if (m->note[0]) {
+            upper(t, m->note, sizeof(t));
+            text_scaled(&c, &vov_mono20, PAD, fy + 67 * scale,
+                        t, C_YELLOW, C_INK, 0, W - PAD, scale);
+        }
         if ((int)H > bottom) rect(&c, 0, bottom, W, (int)H - bottom, C_INK);
         if (!m->full_screen) round_corners(&c, 0, 0, W, (int)H, 12);
         vov_commit(&c, buf);
         g_hash[buf] = hs;
     }
+
     uint8_t *base = g_mem + (size_t)buf * g_buf_sz;
-    g_last = base; *pal = base; *pix = base + VOV_PAL_SZ; *w = (unsigned)W; *h = H;
+    g_last = base;
+    *pal = base;
+    *pix = base + VOV_PAL_SZ;
+    *w = (unsigned)W;
+    *h = H;
     return 1;
 }
 
