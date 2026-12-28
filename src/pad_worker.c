@@ -183,6 +183,15 @@ void cotw_pad_worker_set_hook_active(int active)
         (void)scePthreadMutexUnlock(&g_menu_mutex);
 }
 
+void cotw_pad_worker_set_rare_fur_hook_ready(int ready)
+{
+    if (!g_menu_mutex_ready)
+        return;
+    (void)scePthreadMutexLock(&g_menu_mutex);
+    g_pad_menu.rare_fur_hook_ready = ready ? 1u : 0u;
+    (void)scePthreadMutexUnlock(&g_menu_mutex);
+}
+
 void cotw_pad_worker_process(OrbisPadData *data)
 {
     cotw_input input;
