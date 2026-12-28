@@ -41,13 +41,13 @@ disabled and excluded from the SPRX: we have not confirmed on hardware that this
 deserialized object is the retained live population manager data consumed by the
 spawn system, nor that changing the seed at this point changes the spawned animal.
 
-The transformer changes only ordinary records with zero feature modifiers and no scripted flag. It leaves rare variants unchanged and runs only when the user enables “Rare fur on reserve load”. It edits the expanded save-data object after deserialization, before the game proceeds with reserve loading; it does not edit live actors and does not retroactively change a reserve that was already loaded before the toggle was enabled.
+The host-side transformer changes only ordinary records with zero feature modifiers and no scripted flag. It leaves known rare variants unchanged. It is tested on synthetic buffers only; it is not connected to the live plugin, and the menu's “Rare fur on reserve load” control remains a local preference. No game memory is currently modified.
 
 ## Implementation constraints
 
 1. Do not label a high trophy score as a Great One. Great One is a separate saved flag; score thresholds only classify medal potential.
 2. Do not promise arbitrary rare-fur selection from a generic toggle. It needs a verified species/sex/fur-to-seed mapping or a confirmed live-game setter.
-3. Same-size edits to a save record differ from editing a live in-memory animal object. The reserve-load hook writes only the confirmed runtime `VisualVariationSeed` field after the 02.11 deserializer returns.
+3. Same-size edits to a save record differ from editing a live in-memory animal object. The v02.11 copy routines confirm the field offsets, but the reserve-load hook is only a source prototype and is not linked or installed in the SPRX.
 4. Do not resize animal arrays casually. ADF arrays use a relocation chain; growing a group requires rebuilding affected offsets and chain links. This menu does not attempt array resizing.
 5. Any future save editor must work on a backup with the game closed, change only selected bytes, and verify the rewritten file before use.
 
@@ -61,7 +61,8 @@ These references are reverse-engineering leads, not proof that the same live mem
 ## EBOOT runtime-layout cross-check (02.11)
 
 The supplied EBOOT's type-hash dispatch and type-specific copy routines confirm
-the live reserve/population layout used by the guarded population hook:
+the runtime object sizes and field offsets. This is static disassembly evidence;
+it does not mean the source-level population hook is active in the plugin:
 
 - `AnimalData_5` hash `0xA0A39934` dispatches to the copy routine at RVA
   `0x001177340`. It copies exactly `0x20` bytes: gender at `+0x00`, weight
@@ -79,16 +80,16 @@ the live reserve/population layout used by the guarded population hook:
   `+0x78`, and conditions vector at `+0x80`.
 - `AnimalPopulationReserveData_9` hash `0x480C5171` is dispatched at RVA
   `0x001099C14` to the copy routine at RVA `0x00118F790`. It expands the
-  serialized `0x30)-byte reserve root to a `0x50)-byte runtime object, with
+  serialized `0x30`-byte reserve root to a `0x50`-byte runtime object, with
   populations vector at `+0x08`, hunting-pressure vector at `+0x28`,
   reserve seed at `+0x48`, and atypicals cooldown at `+0x4C`. Population
   elements expand from `0x60` to `0xA0` bytes.
 
-The candidate structures in `src/population_data.h` now match these EBOOT
-copy sizes and field offsets, with compile-time assertions. The population hook
-is version-gated by the exact type-dispatch callsite bytes and function prologue.
-It runs the rare-fur mutation only after the reserve copy routine returns and
-only when the in-menu `Rare fur on reserve load` toggle is enabled. Great One
-and scripted records are skipped because their feature flags use a separate
-appearance path. The fur-weight table itself still comes from the separately
-reverse-engineered scanner project and requires in-game validation on PS4.
+The structures in `src/population_data.h` match these EBOOT copy sizes and
+field offsets, with compile-time assertions. A version-gated hook prototype
+checks the exact type-dispatch callsite bytes and function prologue, but it is
+not linked or installed by the current Makefile/plugin bootstrap. Therefore the
+rare-fur mutator does not run in-game. Great One spawning remains unsupported;
+scripted and feature-modified records are conservatively excluded from the
+host-side transformer. The fur-weight table comes from a separate
+reverse-engineered scanner project and still requires in-game validation on PS4.
