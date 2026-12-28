@@ -16,11 +16,11 @@ static const cotw_menu_entry animal_entries[] = {
 };
 
 static const cotw_menu_entry player_entries[] = {
-    ENTRY_ACTION("Add money"),
-    ENTRY_ACTION("Add XP"),
-    ENTRY_ACTION("Skill points"),
+    ENTRY_TOGGLE("Money boost (1M on load)", 0),
+    ENTRY_TOGGLE("XP boost (1M on load)", 0),
+    ENTRY_TOGGLE("Skill points (99 on load)", 0),
     ENTRY_ACTION("Perk points"),
-    ENTRY_INFO("Player bindings: not verified")
+    ENTRY_INFO("Profile hook: version-gated")
 };
 
 static const cotw_menu_entry weapon_entries[] = {
@@ -60,6 +60,7 @@ void cotw_menu_init(cotw_menu_state *state)
     state->selected = 0;
     state->visible = 0;
     state->animal_hook_ready = 0;
+    state->profile_hook_ready = 0;
     state->revision = 1;
     for (p = 0; p < COTW_MENU_PAGE_COUNT; ++p) {
         for (i = 0; i < COTW_MENU_MAX_ENTRIES; ++i) {
