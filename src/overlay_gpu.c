@@ -24,6 +24,7 @@ static long g_overlay_physical;
 static int g_overlay_ready;
 static uint32_t g_overlay_next_slot;
 static uint8_t g_overlay_slot_used[OVL_SLOT_COUNT];
+static volatile uint32_t g_overlay_prepare_lock;
 
 int cotw_overlay_gpu_init(void)
 {
@@ -66,12 +67,16 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     uint8_t *table, *shader, *dcb;
     volatile uint64_t *marker;
     uint32_t size = 0, slot;
+    int prepared = 0;
 
     if (!g_overlay_ready || !out_dcb || !out_size || !target)
         return 0;
+    if (__atomic_test_and_set(&g_overlay_prepare_lock, __ATOMIC_ACQUIRE))
+        return 0;
+
     if (cotw_pad_worker_snapshot(&state) != 0 ||
         !cotw_menu_build_view(&state, &view))
-        return 0;
+        goto done;
 
     slot = __atomic_fetch_add(&g_overlay_next_slot, 1u, __ATOMIC_RELAXED) %
            OVL_SLOT_COUNT;
@@ -84,29 +89,28 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     /* An EOP timestamp proves the previous DCB has stopped reading its table. */
     if (__atomic_load_n(&g_overlay_slot_used[slot], __ATOMIC_ACQUIRE) &&
         *marker == 0)
-        return 0;
-    __atomic_store_n(&g_overlay_slot_used[slot], 1, __ATOMIC_RELEASE);
+        goto done;
 
     if (!vov_menu(&view, &palette, &pixels, &width, &height) ||
-        width != VOV_W || height != VOV_MAX_H) {
-        __atomic_store_n(&g_overlay_slot_used[slot], 0, __ATOMIC_RELEASE);
-        return 0;
-    }
+        width != VOV_W || height != VOV_MAX_H)
+        goto done;
     shader = g_overlay_memory + OVL_SHADER_OFFSET;
 
     if (!cotw_overlay_build_dcb(target, palette, pixels,
                                 (uint32_t *)table, (const uint32_t *)shader,
-                                marker, (uint32_t *)dcb, &size)) {
-        __atomic_store_n(&g_overlay_slot_used[slot], 0, __ATOMIC_RELEASE);
-        return 0;
-    }
+                                marker, (uint32_t *)dcb, &size))
+        goto done;
 
     *marker = 0;
     __atomic_store_n(&g_overlay_slot_used[slot], 1, __ATOMIC_RELEASE);
     __asm__ volatile("sfence" ::: "memory");
     *out_dcb = dcb;
     *out_size = size;
-    return 1;
+    prepared = 1;
+
+done:
+    __atomic_clear(&g_overlay_prepare_lock, __ATOMIC_RELEASE);
+    return prepared;
 }
 
 void cotw_overlay_gpu_cancel(void *dcb)
