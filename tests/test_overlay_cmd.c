@@ -40,7 +40,7 @@ int main(void)
     assert(((table[11] >> 20) & 0x1Fu) == 8u);
     assert(table[12] == (2047u << 13));
     assert(table[14] == 0u);
-    assert(table[138] == (64u | (0u << 16)));
+    assert(table[138] == (64u | (8u << 16)));
     assert(table[128] == (uint32_t)(uintptr_t)palette);
     assert(table[130] == VOV_PAL_SZ);
     assert(table[134] == VOV_PIX_SZ);
