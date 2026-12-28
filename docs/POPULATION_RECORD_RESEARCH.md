@@ -52,3 +52,28 @@ The pure transformer has one path: ordinary rare-fur preference changes only ani
 - `jlcuenca00/cotw-live-tracker`, read-only population scanner documentation: independent description of Great One/scripted flags and VisualVariationSeed, based on a different PC build.
 
 These references are reverse-engineering leads, not proof that the same live memory layout or executable offsets apply to PS4 CUSA08661 version 02.11.
+
+## EBOOT runtime-layout cross-check (02.11)
+
+Static disassembly of the supplied EBOOT exposes the ADF type-hash dispatch:
+
+- `AnimalPopulationReserveData_9` hash `0x480C5171` is tested at RVA
+  `0x00109DC14`; the branch calls a type-specific routine at RVA
+  `0x001193790`.
+- `AnimalPopulationData_8` hash `0xA3DCC35F` is tested at RVA
+  `0x0010A1031`; the branch calls a type-specific routine at RVA
+  `0x001193650`.
+- The latter routine allocates/copies the population's group array using a
+  `0x98`-byte element stride. The ADF-serialized `AnimalGroupData_5` record is
+  only `0x30` bytes. This proves that the live runtime group object is not the
+  serialized ADF record with a simple pair of vector pointers added.
+- The reserve copy path also handles additional vector members at source
+  offsets `+0x58/+0x60` and `+0x78/+0x80`; the complete live object map and
+  nested animal element stride are not yet established.
+
+Consequently, the compact structures in `src/population_data.h` are only
+ADF-derived placeholders for host-side transformation tests. They are not
+validated runtime structures and must never be passed a live game pointer.
+The population hook remains disabled and excluded from the SPRX. Do not enable
+it until the complete type-specific copy/deserialization paths and all nested
+vector/element layouts have been mapped from this exact EBOOT.
