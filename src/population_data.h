@@ -61,9 +61,5 @@ typedef struct cotw_population_reserve_runtime {
 /* Candidate runtime layouts derived from the v02.11 ADF schema and 64-bit
  * game-vector expansion. Keep live mutation disabled until EBOOT validation. */
 size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve);
-size_t cotw_population_apply_great_one_fur(
-    cotw_population_reserve_runtime *reserve, uint32_t species_hash,
-    uint8_t gender, const char *variant, uint32_t start_seed,
-    uint32_t max_attempts);
 
 #endif
