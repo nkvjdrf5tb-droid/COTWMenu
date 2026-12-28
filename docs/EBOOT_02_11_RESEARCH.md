@@ -77,7 +77,7 @@ The decoded nested schema is:
 
 Populated exports decoded successfully for indices 0, 1, 3, 6, 12, 18, and 19;
 the remaining exported files contain zero population entries. The populated
-files contain 22,960 serialized animal records in total. This confirms the
+files contain 26,960 serialized animal records in total. This confirms the
 save-field layout and provides real reserve data for future analysis; it does
 not establish the seed-to-fur mapping or prove that changing a seed alone
 produces a selected fur. The current `AnimalData_5` schema has no explicit
