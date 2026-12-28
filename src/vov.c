@@ -289,8 +289,10 @@ int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix, unsigne
         if (first < 0) first = 0;
         if (first > total - nrows) first = total - nrows;
     }
-    unsigned H = (unsigned)(HEAD + nrows * ROW + FOOT);
-    H = (H + 15u) & ~15u; if (H > g_max_h) H = g_max_h;
+    unsigned content_h = (unsigned)(HEAD + nrows * ROW + FOOT);
+    unsigned H = m->full_screen ? g_max_h : ((content_h + 15u) & ~15u);
+    if (H > g_max_h) H = g_max_h;
+    int yoff = m->full_screen ? ((int)H - (int)content_h) / 2 : 0;
     static VovMenu key; key = *m;   // only what is shown: the fps numbers are drawn rounded to 10
     key.out_fps_x10 = (m->out_fps_x10 + 5) / 10 * 10; key.game_fps_x10 = (m->game_fps_x10 + 5) / 10 * 10;
     uint32_t hs = hash(&key, sizeof(key)) ^ 0x4D454E55u;
@@ -298,25 +300,26 @@ int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix, unsigne
     Canvas c; c.w = W; c.h = H;
     if (!g_hash[buf]) {
         canvas_begin(&c, buf, (unsigned)W, H);
-        int bottom = HEAD + nrows * ROW + FOOT;
-        rect(&c, 0, 0, W, HEAD, C_YELLOW);
+        int bottom = yoff + (int)content_h;
+        if (m->full_screen) rect(&c, 0, 0, W, (int)H, C_INK);
+        rect(&c, 0, yoff, W, HEAD, C_YELLOW);
         char line[64], t[44];
         upper(t, m->title[0] ? m->title : "GAME", sizeof(t));
         const int room = W - 2 * PAD - 70, lead = text_w(&vov_mono20, "VCFG · ", 1) + 1;
         int x = PAD;
-        if (lead + text_w(&vov_mono20, t, 1) <= room) x = text(&c, &vov_mono20, PAD, 40, "VCFG · ", C_INK, C_YELLOW, 1, 0);
+        if (lead + text_w(&vov_mono20, t, 1) <= room) x = text(&c, &vov_mono20, PAD, yoff + 40, "VCFG · ", C_INK, C_YELLOW, 1, 0);
         else fit_words(t, room);   // the game's name alone, as many words of it as there is room for
-        text(&c, &vov_mono20, x, 40, t, C_INK, C_YELLOW, 1, W - PAD - 70);
-        mark(&c, W - PAD - 56, 22, 14);
+        text(&c, &vov_mono20, x, yoff + 40, t, C_INK, C_YELLOW, 1, W - PAD - 70);
+        mark(&c, W - PAD - 56, yoff + 22, 14);
         fmt_x10(line, (m->out_fps_x10 + 5) / 10 * 10, 0);
-        x = text(&c, &vov_big84, PAD - 4, 134, line, C_INK, C_YELLOW, -2, 0);
+        x = text(&c, &vov_big84, PAD - 4, yoff + 134, line, C_INK, C_YELLOW, -2, 0);
         char from[24] = "FROM "; fmt_x10(from + 5, (m->game_fps_x10 + 5) / 10 * 10, 0);
-        if (key.out_fps_x10 != key.game_fps_x10) text(&c, &vov_mono20, x + 12, 130, from, C_INK, C_YELLOW, 1, 0);   // nothing is generated: one number
-        if (m->status[0]) { upper(t, m->status, sizeof(t)); text(&c, &vov_mono20, PAD, 158, t, C_INK, C_YELLOW, 0, W - PAD); }
+        if (key.out_fps_x10 != key.game_fps_x10) text(&c, &vov_mono20, x + 12, yoff + 130, from, C_INK, C_YELLOW, 1, 0);   // nothing is generated: one number
+        if (m->status[0]) { upper(t, m->status, sizeof(t)); text(&c, &vov_mono20, PAD, yoff + 158, t, C_INK, C_YELLOW, 0, W - PAD); }
         for (int i = 0; i < nrows; i++) {
             int ri = first + i;
             const VovRow *r = &m->rows[ri];
-            int y = HEAD + i * ROW, sel = ri == m->sel, bg = sel ? C_SEL : C_CREAM;
+            int y = yoff + HEAD + i * ROW, sel = ri == m->sel, bg = sel ? C_SEL : C_CREAM;
             rect(&c, 0, y, W, ROW, bg);
             if (sel) rect(&c, 0, y, 6, ROW, C_INK);
             int ty = y + ROW / 2 + 9;
@@ -351,12 +354,12 @@ int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix, unsigne
             }
             if (i + 1 < nrows && !sel && (ri + 1) != m->sel) rect(&c, PAD, y + ROW - 2, W - 2 * PAD, 2, C_INK);
         }
-        int fy = HEAD + nrows * ROW;
+        int fy = yoff + HEAD + nrows * ROW;
         rect(&c, 0, fy, W, (int)H - fy, C_INK);
         text(&c, &vov_mono20, PAD, fy + 35, m->hints, C_CREAM, C_INK, 1, W - PAD);
         if (m->note[0]) { upper(t, m->note, sizeof(t)); text(&c, &vov_mono20, PAD, fy + 67, t, C_YELLOW, C_INK, 0, W - PAD); }
         if ((int)H > bottom) rect(&c, 0, bottom, W, (int)H - bottom, C_INK);
-        round_corners(&c, 0, 0, W, (int)H, 12);
+        if (!m->full_screen) round_corners(&c, 0, 0, W, (int)H, 12);
         vov_commit(&c, buf);
         g_hash[buf] = hs;
     }
