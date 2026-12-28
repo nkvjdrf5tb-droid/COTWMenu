@@ -5,7 +5,7 @@
 - GoldHEN PRX bootstrap and OpenOrbis cross-build workflow.
 - Five-page menu model: Animals, Player, Weapons, Settings, and Extras.
 - Full-screen 1920×1072 VOV palette renderer with enlarged typography, page headings, row selection, toggle state, and navigation hints.
-- GPU-visible direct-memory ring for ten VOV frames, shader code, descriptor tables, and reusable DCB slots.
+- GPU-visible direct-memory ring for eight VOV frames, shader code, descriptor tables, and reusable DCB slots.
 - OSD8 compute DCB builder with explicit compute group size, target cache synchronization, dispatch barrier, and completion timestamp.
 - Bounded PM4 scanner that follows validated indirect-buffer chains and reconstructs color-target base, dimensions, format, and tile mode.
 - Static analysis of the supplied v02.11 EBOOT's SCE jump-relocation table, yielding version-gated GOT offsets that are checked against resolved system exports before patching.
