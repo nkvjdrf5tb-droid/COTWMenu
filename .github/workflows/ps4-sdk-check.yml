@@ -96,11 +96,11 @@ jobs:
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.prx
-          file build/COTWMenu.sprx
+          file build/COTWMenu.prx
 
       - name: Upload COTWMenu build
         uses: actions/upload-artifact@v4
         with:
           name: COTWMenu-prx-test
-          path: build/COTWMenu.sprx
+          path: build/COTWMenu.prx
           if-no-files-found: error
