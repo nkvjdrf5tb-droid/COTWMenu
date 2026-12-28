@@ -6,7 +6,7 @@
 
 int main(void)
 {
-    uint8_t *memory = (uint8_t *)calloc(1, VOV_MEM_SZ);
+    uint8_t *memory = (uint8_t *)calloc(1, 0x200000u);
     const uint8_t *palette = 0, *pixels = 0;
     unsigned width = 0, height = 0;
     VovMenu menu;
@@ -18,6 +18,7 @@ int main(void)
     strcpy(menu.title, "COTW MENU");
     strcpy(menu.status, "ANIMALS");
     strcpy(menu.hints, "UP/DOWN SELECT   X APPLY   O CLOSE");
+    menu.full_screen = 1;
     menu.nrows = 3;
     menu.sel = 1;
     strcpy(menu.rows[0].label, "Rare fur");
@@ -30,10 +31,10 @@ int main(void)
     menu.rows[2].kind = VOV_TOGGLE;
     menu.rows[2].on = 0;
 
-    vov_init(memory);
+    vov_init_size(memory, 0x200000u);
     assert(vov_menu(&menu, &palette, &pixels, &width, &height) == 1);
     assert(width == VOV_W);
-    assert(height > 0 && height <= VOV_MAX_H);
+    assert(height == VOV_MAX_H);
     assert(palette == memory);
     assert(pixels == memory + VOV_PAL_SZ);
     for (i = 0; i < (size_t)width * height; ++i) {
