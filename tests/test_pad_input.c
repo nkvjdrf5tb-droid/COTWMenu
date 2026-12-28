@@ -40,5 +40,12 @@ int main(void)
     assert(sample(ORBIS_PAD_BUTTON_CROSS, &previous, 1) == COTW_INPUT_CONFIRM);
     assert(sample(0, &previous, 1) == COTW_INPUT_NONE);
     assert(sample(ORBIS_PAD_BUTTON_CIRCLE, &previous, 1) == COTW_INPUT_BACK);
+    OrbisPadData neutral;
+    memset(&neutral, 0xFF, sizeof(neutral));
+    cotw_pad_neutralize(&neutral);
+    assert(neutral.buttons == 0);
+    assert(neutral.leftStick.x == 128 && neutral.leftStick.y == 128);
+    assert(neutral.rightStick.x == 128 && neutral.rightStick.y == 128);
+    assert(neutral.analogButtons.l2 == 0 && neutral.analogButtons.r2 == 0);
     return 0;
 }
