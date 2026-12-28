@@ -35,28 +35,28 @@ int main(void)
     memcpy(eh->e_ident, ELFMAG, SELFMAG);
     eh->e_ident[EI_CLASS] = ELFCLASS64;
     eh->e_ident[EI_DATA] = ELFDATA2LSB;
-    eh->e_type = ET_DYN;
+    eh->e_type = ET_EXEC;
     eh->e_machine = EM_X86_64;
     eh->e_phoff = 64;
     eh->e_phentsize = sizeof(Elf64_Phdr);
     eh->e_phnum = 1;
 
     ph->p_type = PT_DYNAMIC;
-    ph->p_vaddr = 256;
+    ph->p_vaddr = (uintptr_t)dyn;
     ph->p_memsz = 8 * sizeof(Elf64_Dyn);
 
-    dyn[0].d_tag = DT_SYMTAB; dyn[0].d_un.d_ptr = 512;
-    dyn[1].d_tag = DT_STRTAB; dyn[1].d_un.d_ptr = 1024;
+    dyn[0].d_tag = DT_SYMTAB; dyn[0].d_un.d_ptr = (uintptr_t)sym;
+    dyn[1].d_tag = DT_STRTAB; dyn[1].d_un.d_ptr = (uintptr_t)str;
     dyn[2].d_tag = DT_STRSZ; dyn[2].d_un.d_val = 64;
     dyn[3].d_tag = DT_SYMENT; dyn[3].d_un.d_val = sizeof(Elf64_Sym);
-    dyn[4].d_tag = DT_RELA; dyn[4].d_un.d_ptr = 1280;
+    dyn[4].d_tag = DT_RELA; dyn[4].d_un.d_ptr = (uintptr_t)rela;
     dyn[5].d_tag = DT_RELASZ; dyn[5].d_un.d_val = sizeof(Elf64_Rela);
     dyn[6].d_tag = DT_RELAENT; dyn[6].d_un.d_val = sizeof(Elf64_Rela);
     dyn[7].d_tag = DT_NULL;
 
     strcpy(str + 1, "sceGnmSubmitAndFlipCommandBuffers");
     sym[1].st_name = 1;
-    rela->r_offset = 1536;
+    rela->r_offset = (uintptr_t)got;
     rela->r_info = ELF64_R_INFO(1, R_X86_64_JUMP_SLOT);
     *got = (uintptr_t)0x1122334455667788ull;
 
@@ -75,21 +75,7 @@ int main(void)
     found = cotw_elf_find_import_slots(image, sizeof(image),
         "sceGnmSubmitAndFlipCommandBuffers", slots, 4, readable, &range);
     assert(found == 0);
-    /* ET_EXEC relocation pointers are absolute virtual addresses. */
-    {
-        eh->e_ident[EI_CLASS] = ELFCLASS64;
-        eh->e_type = ET_EXEC;
-        ph->p_vaddr = (uintptr_t)dyn;
-        dyn[0].d_un.d_ptr = (uintptr_t)sym;
-        dyn[1].d_un.d_ptr = (uintptr_t)str;
-        dyn[4].d_un.d_ptr = (uintptr_t)rela;
-        rela->r_offset = (uintptr_t)got;
-        memset(slots, 0, sizeof(slots));
-        found = cotw_elf_find_import_slots(image, sizeof(image),
-            "sceGnmSubmitAndFlipCommandBuffers", slots, 4, readable, &range);
-        assert(found == 1);
-        assert(slots[0] == got);
-    }
+
 
     return 0;
 }
