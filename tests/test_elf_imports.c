@@ -52,7 +52,7 @@ int main(void)
     dyn[4].d_tag = DT_RELA; dyn[4].d_un.d_ptr = (uintptr_t)rela;
     dyn[5].d_tag = DT_RELASZ; dyn[5].d_un.d_val = sizeof(Elf64_Rela);
     dyn[6].d_tag = DT_RELAENT; dyn[6].d_un.d_val = sizeof(Elf64_Rela);
-    dyn[7].d_tag = DT_NULL;
+    dyn[7].d_tag = DT_NULL;\n    ph->p_filesz = 8 * sizeof(Elf64_Dyn);
 
     strcpy(str + 1, "sceGnmSubmitAndFlipCommandBuffers");
     sym[1].st_name = 1;
@@ -76,6 +76,60 @@ int main(void)
         "sceGnmSubmitAndFlipCommandBuffers", slots, 4, readable, &range);
     assert(found == 0);
 
+    /* Retail SCE executable: NIDs are encoded as NID#module#library and
+     * DT_SCE_* table offsets are relative to PT_SCE_DYNLIBDATA. */
+    {
+        uint8_t sce_image[8192];
+        Elf64_Ehdr *se = (Elf64_Ehdr *)sce_image;
+        Elf64_Phdr *sp = (Elf64_Phdr *)(sce_image + 64);
+        Elf64_Dyn *sd = (Elf64_Dyn *)(sce_image + 256);
+        char *ss = (char *)(sce_image + 0x1000 + 0x100);
+        Elf64_Sym *sy = (Elf64_Sym *)(sce_image + 0x1000 + 0x200);
+        Elf64_Rela *sr = (Elf64_Rela *)(sce_image + 0x1000 + 0x300);
+        uintptr_t *sgot = (uintptr_t *)(sce_image + 0x5000);
+        uintptr_t *s_slots[2] = {0};
+        memory_range srng = {(uintptr_t)sce_image, sizeof(sce_image)};
+
+        memset(sce_image, 0, sizeof(sce_image));
+        memcpy(se->e_ident, ELFMAG, SELFMAG);
+        se->e_ident[EI_CLASS] = ELFCLASS64;
+        se->e_ident[EI_DATA] = ELFDATA2LSB;
+        se->e_type = 0xFE10; /* ET_SCE_EXEC_ASLR */
+        se->e_machine = EM_X86_64;
+        se->e_phoff = 64;
+        se->e_phentsize = sizeof(Elf64_Phdr);
+        se->e_phnum = 2;
+
+        sp[0].p_type = PT_DYNAMIC;
+        sp[0].p_offset = 256;
+        sp[0].p_filesz = 11 * sizeof(Elf64_Dyn);
+        sp[1].p_type = 0x61000000; /* PT_SCE_DYNLIBDATA */
+        sp[1].p_offset = 0x1000;
+        sp[1].p_filesz = 0x1000;
+
+        sd[0].d_tag = 0x61000035; sd[0].d_un.d_val = 0x100;
+        sd[1].d_tag = 0x61000037; sd[1].d_un.d_val = 64;
+        sd[2].d_tag = 0x61000039; sd[2].d_un.d_val = 0x200;
+        sd[3].d_tag = 0x6100003b; sd[3].d_un.d_val = sizeof(Elf64_Sym);
+        sd[4].d_tag = 0x6100003f; sd[4].d_un.d_val = 2 * sizeof(Elf64_Sym);
+        sd[5].d_tag = 0x61000029; sd[5].d_un.d_val = 0x300;
+        sd[6].d_tag = 0x6100002d; sd[6].d_un.d_val = sizeof(Elf64_Rela);
+        sd[7].d_tag = 0x6100002b; sd[7].d_un.d_val = DT_RELA;
+        sd[8].d_tag = 0x61000033; sd[8].d_un.d_val = sizeof(Elf64_Rela);
+        sd[9].d_tag = DT_NULL;
+
+        strcpy(ss + 1, "xbxNatawohc#I#J");
+        sy[1].st_name = 1;
+        sr->r_offset = 0x5000;
+        sr->r_info = ELF64_R_INFO(1, R_X86_64_JUMP_SLOT);
+        *sgot = (uintptr_t)0x8877665544332211ull;
+
+        found = cotw_elf_find_import_slots(sce_image, sizeof(sce_image),
+            "xbxNatawohc", s_slots, 2, readable, &srng);
+        assert(found == 1);
+        assert(s_slots[0] == sgot);
+        assert(*s_slots[0] == (uintptr_t)0x8877665544332211ull);
+    }
 
     return 0;
 }
