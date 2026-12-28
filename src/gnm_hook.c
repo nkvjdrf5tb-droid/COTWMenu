@@ -1,0 +1,247 @@
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+#include <unistd.h>
+#include <orbis/libkernel.h>
+#include <Common.h>
+#include "elf_imports.h"
+#include "gnm_hook.h"
+#include "pm4_runtime.h"
+
+#define COTW_TARGET_TITLE_ID "CUSA08661"
+#define COTW_TARGET_VERSION "02.11"
+#define COTW_MAIN_IMAGE_SCAN_LIMIT (256u * 1024u * 1024u)
+#define COTW_MAX_GNM_IMPORTS 8u
+#define COTW_KERNEL_PROT_READ 0x01
+#define COTW_KERNEL_PROT_WRITE 0x02
+
+typedef int32_t (*gnm_submit_flip_fn)(
+    uint32_t, void **, uint32_t *, void **, uint32_t *,
+    uint32_t, uint32_t, uint32_t, int64_t);
+
+static uintptr_t *g_slots[COTW_MAX_GNM_IMPORTS];
+static uintptr_t g_originals[COTW_MAX_GNM_IMPORTS];
+static size_t g_slot_count;
+static gnm_submit_flip_fn g_original_submit;
+static OrbisPthreadMutex g_target_mutex;
+static int g_target_mutex_ready;
+static int g_hook_installed;
+static volatile uint32_t g_active_calls;
+static cotw_pm4_target g_last_target;
+static int g_has_last_target;
+
+static int mapped_readable(const void *address, size_t bytes, void *userdata)
+{
+    uintptr_t current = (uintptr_t)address;
+    uintptr_t end;
+    (void)userdata;
+
+    if (!address || !bytes || bytes > COTW_MAIN_IMAGE_SCAN_LIMIT ||
+        current > UINTPTR_MAX - bytes)
+        return 0;
+    end = current + bytes;
+
+    for (unsigned i = 0; current < end && i < 64; ++i) {
+        void *region_start = 0;
+        void *region_end = 0;
+        int32_t protection = 0;
+        if (sceKernelQueryMemoryProtection((void *)current, &region_start,
+                                           &region_end, &protection) != 0)
+            return 0;
+        if ((uintptr_t)region_start > current ||
+            (uintptr_t)region_end <= current ||
+            !(protection & COTW_KERNEL_PROT_READ))
+            return 0;
+        current = (uintptr_t)region_end;
+    }
+    return current >= end;
+}
+
+static int patch_pointer(uintptr_t *slot, uintptr_t replacement,
+                         uintptr_t *original)
+{
+    void *region_start = 0;
+    void *region_end = 0;
+    int32_t old_protection = 0;
+    int32_t writable_protection;
+    long page_size = sysconf(_SC_PAGESIZE);
+    uintptr_t page;
+
+    if (!slot || !original || page_size <= 0 ||
+        ((uintptr_t)slot & (sizeof(uintptr_t) - 1u)))
+        return -1;
+    if (sceKernelQueryMemoryProtection(slot, &region_start, &region_end,
+                                       &old_protection) != 0)
+        return -2;
+    if ((uintptr_t)region_start > (uintptr_t)slot ||
+        (uintptr_t)region_end < (uintptr_t)slot + sizeof(uintptr_t))
+        return -3;
+
+    page = (uintptr_t)slot & ~((uintptr_t)page_size - 1u);
+    writable_protection = old_protection | COTW_KERNEL_PROT_WRITE;
+    if (writable_protection != old_protection &&
+        sceKernelMprotect((void *)page, (size_t)page_size,
+                          writable_protection) != 0)
+        return -4;
+
+    *original = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    __atomic_store_n(slot, replacement, __ATOMIC_RELEASE);
+
+    if (writable_protection != old_protection)
+        (void)sceKernelMprotect((void *)page, (size_t)page_size,
+                                old_protection);
+    return 0;
+}
+
+static int restore_pointer(uintptr_t *slot, uintptr_t replacement)
+{
+    void *region_start = 0;
+    void *region_end = 0;
+    int32_t old_protection = 0;
+    int32_t writable_protection;
+    long page_size = sysconf(_SC_PAGESIZE);
+    uintptr_t page;
+
+    if (!slot || page_size <= 0 ||
+        sceKernelQueryMemoryProtection(slot, &region_start, &region_end,
+                                       &old_protection) != 0)
+        return -1;
+    if ((uintptr_t)region_start > (uintptr_t)slot ||
+        (uintptr_t)region_end < (uintptr_t)slot + sizeof(uintptr_t))
+        return -2;
+
+    page = (uintptr_t)slot & ~((uintptr_t)page_size - 1u);
+    writable_protection = old_protection | COTW_KERNEL_PROT_WRITE;
+    if (writable_protection != old_protection &&
+        sceKernelMprotect((void *)page, (size_t)page_size,
+                          writable_protection) != 0)
+        return -3;
+
+    __atomic_store_n(slot, replacement, __ATOMIC_RELEASE);
+
+    if (writable_protection != old_protection)
+        (void)sceKernelMprotect((void *)page, (size_t)page_size,
+                                old_protection);
+    return 0;
+}
+
+static int32_t gnm_submit_flip_hook(
+    uint32_t count, void **dcb_addresses, uint32_t *dcb_sizes,
+    void **ccb_addresses, uint32_t *ccb_sizes, uint32_t video_handle,
+    uint32_t display_index, uint32_t flip_mode, int64_t flip_arg)
+{
+    cotw_pm4_scan_result scan;
+    gnm_submit_flip_fn original = g_original_submit;
+
+    __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+
+    if (original && cotw_pm4_scan_submit(dcb_addresses, dcb_sizes,
+                                         count, &scan)) {
+        cotw_pm4_target target = scan.has_last_slot0
+            ? scan.last_slot0 : scan.largest;
+        cotw_pm4_target_disable_compression(&target);
+        if (g_target_mutex_ready) {
+            (void)scePthreadMutexLock(&g_target_mutex);
+            g_last_target = target;
+            g_has_last_target = 1;
+            (void)scePthreadMutexUnlock(&g_target_mutex);
+        }
+    }
+
+    int32_t result = original
+        ? original(count, dcb_addresses, dcb_sizes, ccb_addresses, ccb_sizes,
+                   video_handle, display_index, flip_mode, flip_arg)
+        : -1;
+
+    __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    return result;
+}
+
+int cotw_gnm_hook_install(void)
+{
+    struct proc_info info;
+    uintptr_t *found[COTW_MAX_GNM_IMPORTS] = {0};
+    size_t found_count;
+    uintptr_t first_original = 0;
+    size_t patched = 0;
+
+    if (g_hook_installed) return 0;
+    memset(&info, 0, sizeof(info));
+    if (sys_sdk_proc_info(&info) != 0 ||
+        strcmp(info.titleid, COTW_TARGET_TITLE_ID) != 0 ||
+        strcmp(info.version, COTW_TARGET_VERSION) != 0 ||
+        !info.base_address)
+        return -1;
+
+    found_count = cotw_elf_find_import_slots(
+        (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
+        "sceGnmSubmitAndFlipCommandBuffers", found,
+        COTW_MAX_GNM_IMPORTS, mapped_readable, 0);
+    if (!found_count) return -2;
+
+    if (scePthreadMutexInit(&g_target_mutex, 0, "COTWMenuTarget") != 0)
+        return -3;
+    g_target_mutex_ready = 1;
+
+    for (size_t i = 0; i < found_count; ++i) {
+        uintptr_t current = __atomic_load_n(found[i], __ATOMIC_ACQUIRE);
+        if (!current || current == (uintptr_t)gnm_submit_flip_hook)
+            continue;
+        if (!first_original) first_original = current;
+        if (current != first_original) continue;
+
+        uintptr_t original = 0;
+        if (patch_pointer(found[i], (uintptr_t)gnm_submit_flip_hook,
+                          &original) == 0) {
+            g_slots[patched] = found[i];
+            g_originals[patched] = original;
+            patched++;
+        }
+    }
+
+    if (!patched) {
+        (void)scePthreadMutexDestroy(&g_target_mutex);
+        g_target_mutex_ready = 0;
+        return -4;
+    }
+
+    g_slot_count = patched;
+    g_original_submit = (gnm_submit_flip_fn)first_original;
+    g_hook_installed = 1;
+    return (int)patched;
+}
+
+void cotw_gnm_hook_remove(void)
+{
+    if (!g_hook_installed) return;
+
+    for (size_t i = 0; i < g_slot_count; ++i) {
+        if (__atomic_load_n(g_slots[i], __ATOMIC_ACQUIRE) ==
+            (uintptr_t)gnm_submit_flip_hook)
+            (void)restore_pointer(g_slots[i], g_originals[i]);
+    }
+
+    for (unsigned waited = 0;
+         waited < 2000 && __atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE);
+         ++waited)
+        sceKernelUsleep(1000);
+
+    g_hook_installed = 0;
+    g_slot_count = 0;
+    g_original_submit = 0;
+    if (g_target_mutex_ready) {
+        (void)scePthreadMutexDestroy(&g_target_mutex);
+        g_target_mutex_ready = 0;
+    }
+}
+
+int cotw_gnm_hook_get_target(cotw_pm4_target *out_target)
+{
+    int found;
+    if (!out_target || !g_target_mutex_ready) return 0;
+    (void)scePthreadMutexLock(&g_target_mutex);
+    found = g_has_last_target;
+    if (found) *out_target = g_last_target;
+    (void)scePthreadMutexUnlock(&g_target_mutex);
+    return found;
+}
