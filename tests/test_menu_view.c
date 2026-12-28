@@ -33,6 +33,13 @@ int main(void)
     assert(cotw_menu_build_view(&state, &view) == 1);
     assert(strcmp(view.section, "PLAYER") == 0);
     assert(view.sel == 1);
-    assert(strcmp(view.rows[1].label, "Add XP") == 0);
+    assert(view.nrows == 5);
+    assert(strcmp(view.rows[0].label, "Money boost (1M on load)") == 0);
+    assert(strcmp(view.rows[1].label, "XP boost (1M on load)") == 0);
+    assert(strcmp(view.rows[2].label, "Skill points (99 on load)") == 0);
+    assert(strstr(view.note, "PROFILE HOOK NOT READY") != 0);
+    state.profile_hook_ready = 1;
+    assert(cotw_menu_build_view(&state, &view) == 1);
+    assert(strstr(view.note, "PROFILE HOOK READY") != 0);
     return 0;
 }
