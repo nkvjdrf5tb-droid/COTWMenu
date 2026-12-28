@@ -2,9 +2,10 @@
 
 The supplied EBOOT contains the `PlayerProfileData_22` type name and a
 type-hash dispatch branch that invokes a type-specific copy routine at RVA
-`0x0011900A0`. That routine copies a 0xC0-byte object, but the copy itself
-does not establish member names or prove that the destination is a long-lived
-gameplay profile.
+`0x0011900A0`. The routine copies a 0xC0-byte prefix, then additional 0x1000-byte
+and 0x200-byte blocks plus dynamic vectors; the full object is substantially
+larger than 0xC0. The copy itself does not prove destination ownership or
+lifetime.
 
 Additional EBOOT UI/property code references several member-name strings and
 reads values from candidate profile-related objects:
