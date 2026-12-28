@@ -216,3 +216,47 @@ void cotw_pm4_target_disable_compression(cotw_pm4_target *target)
     target->regs[4] &= ~((1u << 13) | (1u << 14) |
                          (3u << 26) | (1u << 28));
 }
+
+int cotw_pm4_find_flip_tail(const uint32_t *dw, uint32_t nd,
+                            uint32_t *tail_offset, uint32_t *tail_dwords)
+{
+    uint32_t pos = 0, last_offset = 0, last_length = 0;
+    uint32_t last_opcode = 0, last_first_body = 0;
+
+    if (!dw || !tail_offset || !tail_dwords || nd < 32u || nd > 65536u)
+        return 0;
+
+    while (pos < nd) {
+        uint32_t header = dw[pos];
+        uint32_t type = header >> 30;
+        uint32_t count, opcode, length;
+
+        if (type == 2u) {
+            ++pos;
+            continue;
+        }
+        if (type == 1u) return 0;
+
+        count = (header >> 16) & 0x3FFFu;
+        opcode = type == 3u ? ((header >> 8) & 0xFFu) : 0u;
+        length = (type == 3u && opcode == 0x10u && count == 0x3FFFu)
+            ? 1u : count + 2u;
+        if (length > nd - pos) return 0;
+
+        last_offset = pos;
+        last_length = length;
+        last_opcode = opcode;
+        last_first_body = length >= 2u ? dw[pos + 1u] : 0u;
+        pos += length;
+    }
+
+    if (pos == nd && last_opcode == 0x10u &&
+        last_length >= 32u && last_length <= 128u &&
+        (last_first_body >> 8) == 0x687507u &&
+        last_offset + last_length == nd) {
+        *tail_offset = last_offset;
+        *tail_dwords = last_length;
+        return 1;
+    }
+    return 0;
+}
