@@ -138,6 +138,8 @@ static int32_t gnm_submit_flip_hook(
     void **submit_dcb = dcb_addresses;
     uint32_t *submit_sizes = dcb_sizes;
     uint32_t submit_count = count;
+    void *prepared_overlay_dcb = 0;
+    int overlay_prepared = 0;
 
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
 
@@ -165,6 +167,8 @@ static int32_t gnm_submit_flip_hook(
                     augmented_dcb[i] = dcb_addresses[i];
                     augmented_sizes[i] = dcb_sizes[i];
                 }
+                prepared_overlay_dcb = overlay_dcb;
+                overlay_prepared = 1;
                 augmented_dcb[count] = overlay_dcb;
                 augmented_sizes[count] = overlay_size;
                 submit_dcb = augmented_dcb;
@@ -178,6 +182,8 @@ static int32_t gnm_submit_flip_hook(
         ? original(submit_count, submit_dcb, submit_sizes, ccb_addresses,
                    ccb_sizes, video_handle, display_index, flip_mode, flip_arg)
         : -1;
+    if (overlay_prepared && result < 0)
+        cotw_overlay_gpu_cancel(prepared_overlay_dcb);
 
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     return result;
