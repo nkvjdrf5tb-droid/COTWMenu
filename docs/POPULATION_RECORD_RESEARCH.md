@@ -86,10 +86,19 @@ it does not mean the source-level population hook is active in the plugin:
   elements expand from `0x60` to `0xA0` bytes.
 
 The structures in `src/population_data.h` match these EBOOT copy sizes and
-field offsets, with compile-time assertions. A version-gated hook prototype
-checks the exact type-dispatch callsite bytes and function prologue, but it is
-not linked or installed by the current Makefile/plugin bootstrap. Therefore the
-rare-fur mutator does not run in-game. Great One spawning remains unsupported;
-scripted and feature-modified records are conservatively excluded from the
-host-side transformer. The fur-weight table comes from a separate
-reverse-engineered scanner project and still requires in-game validation on PS4.
+field offsets, with compile-time assertions. The PRX links a version-gated hook
+that checks the exact type-dispatch callsite bytes and function prologue before
+patching the reserve-copy routine. When enabled in the menu, the hook can:
+
+- Set the externally researched Great One bit (bit 0) on at most one eligible
+  Grey Wolf record per reserve. The Grey Wolf hash `0xD15DFA04` is present in
+  the supplied population exports. This is explicitly experimental: the bit's
+  meaning is supported by external scanner research, but the PS4 v02.11 spawn
+  result has not been hardware-validated.
+- Generate rare fur seeds for ordinary unflagged animals. The pass runs after
+  Great One marking and skips every feature-modified or scripted record.
+
+Both actions are opt-in and default off. If the title/version/callsite/prologue
+checks fail, the hook remains inactive and the menu reports the options as
+local-only. The fur-weight table comes from a separate reverse-engineered
+scanner project and still requires in-game validation on PS4.
