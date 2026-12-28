@@ -50,6 +50,8 @@ jobs:
           /tmp/test_pm4_scan
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/elf_imports.c tests/test_elf_imports.c -o /tmp/test_elf_imports
           /tmp/test_elf_imports
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/vov.c tests/test_vov.c -o /tmp/test_vov
+          /tmp/test_vov
 
       - name: Fetch GoldHEN Plugin SDK
         run: git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$RUNNER_TEMP/GoldHEN_Plugins_SDK"
