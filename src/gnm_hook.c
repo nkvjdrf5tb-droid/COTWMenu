@@ -30,6 +30,7 @@ static size_t g_pad_slot_count;
 static uintptr_t g_originals[COTW_MAX_GNM_IMPORTS];
 static size_t g_slot_count;
 static gnm_submit_flip_fn g_original_submit;
+static int32_t g_gnm_module = -1;
 typedef int32_t (*pad_read_fn)(int32_t, OrbisPadData *);
 static pad_read_fn g_original_pad_read;
 static OrbisPthreadMutex g_target_mutex;
@@ -239,8 +240,9 @@ int cotw_gnm_hook_install(void)
     struct proc_info info;
     uintptr_t *found[COTW_MAX_GNM_IMPORTS] = {0};
     size_t found_count;
-    uintptr_t first_original = 0;
     size_t patched = 0;
+    int32_t module_result = 0;
+    void *gnm_export = 0;
 
     if (g_hook_installed) return 0;
     memset(&info, 0, sizeof(info));
@@ -249,6 +251,18 @@ int cotw_gnm_hook_install(void)
         strcmp(info.version, COTW_TARGET_VERSION) != 0 ||
         !info.base_address)
         return -1;
+
+    /* Call the resolved export directly from the system module. A lazy PLT
+     * stub saved from the game's GOT could recurse after that slot is patched. */
+    if (g_gnm_module < 0) {
+        g_gnm_module = (int32_t)sceKernelLoadStartModule(
+            "libSceGnmDriver.sprx", 0, 0, 0, 0, &module_result);
+        if (g_gnm_module < 0) return -5;
+    }
+    if (sceKernelDlsym(g_gnm_module, "sceGnmSubmitAndFlipCommandBuffers",
+                       &gnm_export) < 0 || !gnm_export)
+        return -6;
+    g_original_submit = (gnm_submit_flip_fn)gnm_export;
 
     found_count = cotw_elf_find_import_slots(
         (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
@@ -264,16 +278,11 @@ int cotw_gnm_hook_install(void)
         uintptr_t current = __atomic_load_n(found[i], __ATOMIC_ACQUIRE);
         if (!current || current == (uintptr_t)gnm_submit_flip_hook)
             continue;
-        if (!first_original) {
-            first_original = current;
-            g_original_submit = (gnm_submit_flip_fn)first_original;
-        }
-        if (current != first_original) continue;
 
         uintptr_t original = 0;
         if (patch_pointer(found[i], (uintptr_t)gnm_submit_flip_hook,
                           &original) == 0) {
-            if (original != first_original) {
+            if (!original) {
                 (void)restore_pointer(found[i], original);
                 continue;
             }
@@ -301,27 +310,22 @@ int cotw_gnm_hook_install(void)
             (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
             "scePadReadState", pad_found, COTW_MAX_GNM_IMPORTS,
             mapped_readable, 0);
-        uintptr_t pad_first_original = 0;
         size_t pad_patched = 0;
-        for (size_t i = 0; i < pad_found_count; ++i) {
+        void *pad_export = 0;
+        if (cotw_pad_worker_resolve_read_state(&pad_export) == 0)
+            g_original_pad_read = (pad_read_fn)pad_export;
+        for (size_t i = 0; g_original_pad_read && i < pad_found_count; ++i) {
             uintptr_t current = __atomic_load_n(pad_found[i], __ATOMIC_ACQUIRE);
             if (!current || current == (uintptr_t)pad_read_hook)
                 continue;
-            if (!pad_first_original) {
-                pad_first_original = current;
-                g_original_pad_read = (pad_read_fn)current;
-            }
-            if (current != pad_first_original) continue;
             uintptr_t original = 0;
             if (patch_pointer(pad_found[i], (uintptr_t)pad_read_hook,
-                              &original) == 0) {
-                if (original == pad_first_original) {
-                    g_pad_slots[pad_patched] = pad_found[i];
-                    g_pad_originals[pad_patched] = original;
-                    pad_patched++;
-                } else {
-                    (void)restore_pointer(pad_found[i], original);
-                }
+                              &original) == 0 && original) {
+                g_pad_slots[pad_patched] = pad_found[i];
+                g_pad_originals[pad_patched] = original;
+                pad_patched++;
+            } else if (original) {
+                (void)restore_pointer(pad_found[i], original);
             }
         }
         g_pad_slot_count = pad_patched;
