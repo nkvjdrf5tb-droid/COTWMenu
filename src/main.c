@@ -12,23 +12,15 @@ attr_public const char *g_pluginDesc = "COTWMenu bootstrap load test";
 attr_public const char *g_pluginAuth = "COTWMenu project";
 attr_public uint32_t g_pluginVersion = 0x00000100;
 
-static void write_load_marker(void)
+static void write_marker(const char *path, const char *message)
 {
-    static const char marker[] =
-        "COTWMenu loaded successfully.\n"
-        "Target: CUSA08661 / game build 01.06\n"
-        "GoldHEN plugin_load entry point executed.\n"
-        "This is a bootstrap test; no in-game menu is active yet.\n";
-
-    /* Match GoldHEN's own loader: use sceKernel file APIs on /data. */
-    int32_t fd = sceKernelOpen("/data/GoldHEN/COTWMenu_loaded.txt",
-                               0x200 | 0x001, 0777);
+    int32_t fd = sceKernelOpen(path, 0x200 | 0x001 | 0x400, 0777);
     if (fd >= 0) {
-        (void)sceKernelWrite(fd, marker, sizeof(marker) - 1);
+        (void)sceKernelWrite(fd, message, strlen(message));
         sceKernelClose(fd);
-        final_printf("[COTWMenu] marker written.\n");
+        final_printf("wrote marker: %s\\n", path);
     } else {
-        final_printf("[COTWMenu] sceKernelOpen marker failed: 0x%08x\n", fd);
+        final_printf("marker open failed: %s (0x%08x)\\n", path, fd);
     }
 }
 
@@ -37,7 +29,8 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
     (void)argc;
     (void)argv;
     final_printf("[COTWMenu] plugin_load executed.\n");
-    write_load_marker();
+    write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
+                 "COTWMenu plugin_load executed.\\n");
     return 0;
 }
 
@@ -53,6 +46,8 @@ int32_t attr_module_hidden module_start(int64_t argc, const void *args)
 {
     (void)argc;
     (void)args;
+    write_marker("/data/GoldHEN/COTWMenu_module_started.txt",
+                 "COTWMenu module_start executed.\\n");
     return 0;
 }
 
