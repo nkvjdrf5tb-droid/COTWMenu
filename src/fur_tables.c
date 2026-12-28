@@ -1,7 +1,8 @@
 /* Fur probability tables derived from the MIT-licensed Waypoint project.
  * Source: hakkitoudouble/waypoint cotw/data/fur_tables.json and species_hashes.json.
- * The source tables were recovered from AnimalPopulationScanner.exe; verify against
- * the target COTW build before enabling any live-memory mutation.
+ * The tables were recovered from AnimalPopulationScanner.exe. Live use is limited
+ * to the opt-in, version/signature-gated reserve-load hook; PS4 02.11 fur-table
+ * compatibility still needs an in-game check.
  */
 #include "fur_tables.h"
 #include <stddef.h>
