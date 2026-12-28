@@ -2,7 +2,7 @@ name: COTWMenu PS4 build
 
 on:
   push:
-    branches: [main, menu-foundation]
+    branches: [main, menu-foundation, fix/prx-output-self]
     paths:
       - '.github/workflows/**'
       - 'README.md'
@@ -91,11 +91,12 @@ jobs:
           test -s build/crtprx.o
           test -s libGoldHEN_Hook.a
 
-      - name: Build COTWMenu SPRX with repository Makefile
+      - name: Build COTWMenu GoldHEN PRX with repository Makefile
         run: |
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.prx
+          python3 -c "from pathlib import Path; p=Path('build/COTWMenu.prx'); assert p.read_bytes()[:4] == bytes.fromhex('4f153d1d'), 'output is not a final PS4 SELF'"
           file build/COTWMenu.prx
 
       - name: Upload COTWMenu build
