@@ -9,7 +9,7 @@ int main(void)
     cotw_population_reserve_runtime reserve;
     cotw_animal_population_runtime population;
     cotw_animal_group_runtime group;
-    cotw_animal_runtime animals[4];
+    cotw_animal_runtime animals[5];
     const char *variant = 0;
     uint32_t weight = 0, total = 0;
     uint32_t old_rare_seed = 2403515380u;
@@ -46,6 +46,11 @@ int main(void)
     animals[3].visual_variation_seed = 1u;
     animals[3].id = 104u;
 
+    animals[4].gender = 1;
+    animals[4].feature_modifiers = 3u; /* Unknown combined flags */
+    animals[4].visual_variation_seed = 789u;
+    animals[4].id = 105u;
+
     reserve.populations.begin = &population;
     reserve.populations.end = (uint8_t *)&population + sizeof(population);
     reserve.populations.capacity = reserve.populations.end;
@@ -58,6 +63,7 @@ int main(void)
     assert(animals[1].visual_variation_seed == old_rare_seed);
     assert(animals[2].visual_variation_seed == 1u);
     assert(animals[3].visual_variation_seed == 1u);
+    assert(animals[4].visual_variation_seed == 789u);
 
     assert(cotw_population_apply_great_one_fur(&reserve, 0xD15DFA04u, 1u,
                                                "Frostbite", 1u, 1000000u) == 1u);
