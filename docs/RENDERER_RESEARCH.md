@@ -44,7 +44,7 @@ buffer at `0x200`, pixel-index buffer at `0x210`, and four config dwords at
 `0x220`. The local command builder uses matching dword offsets (8, 16, 128,
 132, and 136). The shader dispatch uses 8x8 pixel groups and the image
 descriptor's actual width/height bounds-check stores. The CPU canvas is
-1920x1088 (16-row aligned); on a 1080p target, the image descriptor clips the
-last eight rows safely.
+1920x1072 (16-row aligned); it fits a 1080p target at native width with a
+4px top and bottom margin, avoiding the downscale that an 1088px canvas would require.
 Reference shader source:
 https://github.com/vcfg-labs/vcfg/blob/main/overlay/osd8.ll
