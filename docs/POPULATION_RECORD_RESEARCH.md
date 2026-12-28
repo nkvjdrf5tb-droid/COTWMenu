@@ -36,13 +36,13 @@ disabled and excluded from the SPRX: we have not confirmed on hardware that this
 deserialized object is the retained live population manager data consumed by the
 spawn system, nor that changing the seed at this point changes the spawned animal.
 
-The pure transformer has one path: ordinary rare-fur preference changes only animals with zero feature modifiers and no scripted flag. It is host-tested against synthetic records only. Because the candidate runtime layouts are not yet validated on PS4 02.11, the helper is not called by plugin startup or the menu.
+The transformer changes only ordinary animals with zero feature modifiers and no scripted flag. It leaves rare variants unchanged and is applied only when the user enables “Rare fur on reserve load”. It runs after a reserve has been deserialized; it does not retroactively change animals in a reserve that was already loaded before the toggle was enabled.
 
 ## Implementation constraints
 
 1. Do not label a high trophy score as a Great One. Great One is a separate saved flag; score thresholds only classify medal potential.
 2. Do not promise arbitrary rare-fur selection from a generic toggle. It needs a verified species/sex/fur-to-seed mapping or a confirmed live-game setter.
-3. Same-size edits to a save record differ from editing a live in-memory animal object. This PRX has no verified 02.11 live animal pointer/structure offsets yet.
+3. Same-size edits to a save record differ from editing a live in-memory animal object. The reserve-load hook writes only the confirmed runtime `VisualVariationSeed` field after the 02.11 deserializer returns.
 4. Do not resize animal arrays casually. ADF arrays use a relocation chain; growing a group requires rebuilding affected offsets and chain links. This menu does not attempt array resizing.
 5. Any future save editor must work on a backup with the game closed, change only selected bytes, and verify the rewritten file before use.
 
