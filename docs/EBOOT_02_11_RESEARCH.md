@@ -112,6 +112,8 @@ patching it. A mismatch fails closed; the offsets are not generalized to other
 game versions or EBOOT hashes.
 
 
+**Analyzed EBOOT SHA-256:** `9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2` (the user-supplied CUSA08661 02.11 binary).
+
 ## Reserve deserializer and live structure layouts confirmed by disassembly
 
 The exact 02.11 binary contains a reserve-data dispatch at RVA `0x1099C14`.
