@@ -75,5 +75,20 @@ int main(void)
     found = cotw_elf_find_import_slots(image, sizeof(image),
         "sceGnmSubmitAndFlipCommandBuffers", slots, 4, readable, &range);
     assert(found == 0);
+    /* ET_EXEC relocation pointers are absolute virtual addresses. */
+    {
+        eh->e_type = ET_EXEC;
+        ph->p_vaddr = (uintptr_t)dyn;
+        dyn[0].d_un.d_ptr = (uintptr_t)sym;
+        dyn[1].d_un.d_ptr = (uintptr_t)str;
+        dyn[4].d_un.d_ptr = (uintptr_t)rela;
+        rela->r_offset = (uintptr_t)got;
+        memset(slots, 0, sizeof(slots));
+        found = cotw_elf_find_import_slots(image, sizeof(image),
+            "sceGnmSubmitAndFlipCommandBuffers", slots, 4, readable, &range);
+        assert(found == 1);
+        assert(slots[0] == got);
+    }
+
     return 0;
 }
