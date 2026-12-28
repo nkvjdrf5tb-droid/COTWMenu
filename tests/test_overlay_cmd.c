@@ -40,6 +40,7 @@ int main(void)
     assert(((table[11] >> 20) & 0x1Fu) == 8u);
     assert(table[12] == (2047u << 13));
     assert(table[14] == 0u);
+    assert(table[138] == (64u | (8u << 16)));
     assert(table[128] == (uint32_t)(uintptr_t)palette);
     assert(table[130] == VOV_PAL_SZ);
     assert(table[134] == VOV_PIX_SZ);
@@ -65,6 +66,16 @@ int main(void)
     assert(dcb[64] == 0x528u);
     assert(dcb[65] == (uint32_t)(uintptr_t)&marker);
 
+    /* 720p uses the shader's 1.5x source step and a centered viewport. */
+    target.width = 1280u;
+    target.height = 720u;
+    assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
+                                  shader, &marker, dcb, &size) == 1);
+    assert(table[138] == ((2u << 12) | (2u << 16)));
+    assert(dcb[43] == 160u && dcb[44] == 90u);
+
+    target.width = 2048u;
+    target.height = 1088u;
     target.slot = 1;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
                                   shader, &marker, dcb, &size) == 0);
