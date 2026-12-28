@@ -1,0 +1,33 @@
+#include "pad_input.h"
+
+cotw_input cotw_pad_translate(const OrbisPadData *pad,
+                              uint32_t *previous_buttons,
+                              uint8_t menu_visible)
+{
+    uint32_t current, previous, pressed;
+    if (!pad || !previous_buttons) return COTW_INPUT_NONE;
+
+    current = pad->buttons;
+    previous = *previous_buttons;
+    pressed = current & ~previous;
+    *previous_buttons = current;
+
+    /* The requested open/close chord is R1 + Square. */
+    if ((current & (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE)) ==
+        (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE) &&
+        (pressed & (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE))) {
+        return COTW_INPUT_MENU_TOGGLE;
+    }
+
+    if (!menu_visible) return COTW_INPUT_NONE;
+
+    if (pressed & ORBIS_PAD_BUTTON_UP) return COTW_INPUT_UP;
+    if (pressed & ORBIS_PAD_BUTTON_DOWN) return COTW_INPUT_DOWN;
+    if (pressed & ORBIS_PAD_BUTTON_LEFT) return COTW_INPUT_LEFT;
+    if (pressed & ORBIS_PAD_BUTTON_RIGHT) return COTW_INPUT_RIGHT;
+    if (pressed & ORBIS_PAD_BUTTON_CROSS) return COTW_INPUT_CONFIRM;
+    if (pressed & ORBIS_PAD_BUTTON_CIRCLE) return COTW_INPUT_BACK;
+    if (pressed & ORBIS_PAD_BUTTON_R1) return COTW_INPUT_NEXT_PAGE;
+    if (pressed & ORBIS_PAD_BUTTON_L1) return COTW_INPUT_PREV_PAGE;
+    return COTW_INPUT_NONE;
+}
