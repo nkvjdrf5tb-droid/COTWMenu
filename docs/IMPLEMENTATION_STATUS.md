@@ -13,14 +13,14 @@
 - Flip-tail parser and tested submit-array splice helper. The game's final flip packet is moved after the overlay DCB; original game DCB bytes are not modified.
 - R1 + Square menu toggle and controller navigation. When the pad import hook is available, menu controls are consumed before the game receives that pad sample.
 - Fur seed calculation, 127-species/gender probability lookup, and deterministic rare-seed generation from a separate MIT-licensed vendor-scanner reverse-engineering project; compatibility with PS4 v02.11 is not yet confirmed.
-- A bounds-checked population-vector transformer that preserves feature-modified/scripted records; its signature-gated reserve-deserializer hook exists only as an unlinked research prototype.
+- A bounds-checked population-vector transformer that preserves feature-modified/scripted records; its reserve-deserializer hook remains an unlinked prototype.
 - Host regression tests for the menu model, controller input, VOV renderer, PM4 scanner/flip-tail parser, ELF relocations, overlay DCB builder, DCB splice helper, fur tables, and population transformer.
 
 ## Not yet verified
 - The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
 - No live player, weapon, money, XP, spawn, or Great One action bindings have been verified. The reserve deserializer and animal population structure offsets are the exception and are documented in the EBOOT research note.
-- Rare-fur preference is local menu state only. The version- and signature-gated reserve-deserializer hook at RVA 0x00118F790 is a research prototype and is not compiled into or installed by the SPRX. The compact deserializer record layouts are statically cross-checked against the v02.11 EBOOT (0x50/0xA0/0x50/0x20), but their connection to the live manager and spawn-time fur selection remains unverified.
+- Rare-fur preference is local menu state only. The v02.11 EBOOT confirms the reserve deserializer at RVA `0x00118F790`, its dispatch callsite at `0x001099C14`, and the expected 14-byte prologue/callsite signatures used by the prototype. Disassembly confirms the compact deserializer output layouts (reserve/population/group/animal: `0x50/0xA0/0x50/0x20`) and the four-pointer vector layout. The hook is still not compiled or installed: the handoff from these deserialized records into the live manager and the exact spawn-time use of `VisualVariationSeed` still need validation on the target game.
 - Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
