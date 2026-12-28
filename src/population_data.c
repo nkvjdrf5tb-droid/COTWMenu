@@ -158,7 +158,7 @@ size_t cotw_population_apply_great_one_fur(
 
             for (size_t a = 0; a < animal_count; ++a) {
                 if (animals[a].gender != gender ||
-                    !(animals[a].feature_modifiers & 1u) ||
+                    animals[a].feature_modifiers != 1u ||
                     animals[a].is_scripted)
                     continue;
                 if (animals[a].visual_variation_seed != replacement_seed) {
