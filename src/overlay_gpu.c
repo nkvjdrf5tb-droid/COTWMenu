@@ -10,11 +10,14 @@
 #include "overlay_cmd.h"
 #include "pad_worker.h"
 
-#define OVL_ALLOC_BYTES 0x410000u
-#define OVL_BITMAP_BYTES 0x400000u
-#define OVL_TABLE_OFFSET 0x400000u
-#define OVL_SHADER_OFFSET 0x401000u
-#define OVL_DCB_OFFSET 0x402000u
+#define OVL_ALLOC_BYTES 0x1020000u
+#define OVL_BITMAP_BYTES 0x1000000u
+#define OVL_SHADER_OFFSET 0x1000000u
+#define OVL_TABLE_OFFSET 0x1001000u
+#define OVL_DCB_OFFSET 0x1009000u
+#define OVL_SLOT_COUNT 8u
+#define OVL_SLOT_BYTES 0x1000u
+#define OVL_MARKER_OFFSET 0x800u
 #define OVL_MARKER_OFFSET 0x403000u
 #define OVL_ALLOC_BYTES 0x410000u
 #define OVL_BITMAP_BYTES 0x400000u
@@ -25,6 +28,8 @@
 static uint8_t *g_overlay_memory;
 static long g_overlay_physical;
 static int g_overlay_ready;
+static uint32_t g_overlay_next_slot;
+static uint8_t g_overlay_slot_used[OVL_SLOT_COUNT];
 
 int cotw_overlay_gpu_init(void)
 {
@@ -94,10 +99,26 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
 
 void cotw_overlay_gpu_shutdown(void)
 {
+    int busy = 0;
     if (!g_overlay_ready) return;
+    for (unsigned waited = 0; waited < 2000; ++waited) {
+        busy = 0;
+        for (unsigned i = 0; i < OVL_SLOT_COUNT; ++i) {
+            if (g_overlay_slot_used[i]) {
+                volatile uint64_t *marker =
+                    (volatile uint64_t *)(g_overlay_memory + OVL_DCB_OFFSET +
+                    (size_t)i * OVL_SLOT_BYTES + OVL_MARKER_OFFSET);
+                if (*marker == 0) { busy = 1; break; }
+            }
+        }
+        if (!busy) break;
+        sceKernelUsleep(1000);
+    }
+    g_overlay_ready = 0;
+    if (busy) return; /* retain GPU-visible memory rather than free an in-flight DCB */
     (void)sceKernelMunmap(g_overlay_memory, OVL_ALLOC_BYTES);
     (void)sceKernelReleaseDirectMemory(g_overlay_physical, OVL_ALLOC_BYTES);
     g_overlay_memory = 0;
     g_overlay_physical = 0;
-    g_overlay_ready = 0;
+    memset(g_overlay_slot_used, 0, sizeof(g_overlay_slot_used));
 }
