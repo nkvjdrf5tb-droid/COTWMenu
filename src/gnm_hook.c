@@ -135,6 +135,8 @@ static int32_t gnm_submit_flip_hook(
     gnm_submit_flip_fn original = g_original_submit;
     void *augmented_dcb[17];
     uint32_t augmented_sizes[17];
+    void *augmented_ccb[17];
+    uint32_t augmented_ccb_sizes[17];
     void **submit_dcb = dcb_addresses;
     uint32_t *submit_sizes = dcb_sizes;
     uint32_t submit_count = count;
@@ -173,6 +175,18 @@ static int32_t gnm_submit_flip_hook(
                 augmented_sizes[count] = overlay_size;
                 submit_dcb = augmented_dcb;
                 submit_sizes = augmented_sizes;
+                if (ccb_addresses) {
+                    for (uint32_t i = 0; i < count; ++i)
+                        augmented_ccb[i] = ccb_addresses[i];
+                    augmented_ccb[count] = 0;
+                    ccb_addresses = augmented_ccb;
+                }
+                if (ccb_sizes) {
+                    for (uint32_t i = 0; i < count; ++i)
+                        augmented_ccb_sizes[i] = ccb_sizes[i];
+                    augmented_ccb_sizes[count] = 0;
+                    ccb_sizes = augmented_ccb_sizes;
+                }
                 submit_count = count + 1u;
             }
         }
