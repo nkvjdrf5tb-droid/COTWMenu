@@ -8,7 +8,6 @@
 #include "gnm_hook.h"
 #include "overlay_gpu.h"
 #include "population_hook.h"
-#include "profile_hook.h"
 
 #define attr_public __attribute__((visibility("default")))
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
@@ -33,7 +32,7 @@ static void write_marker(const char *path, const char *message)
 
 int32_t attr_public plugin_load(int32_t argc, const char *argv[])
 {
-    int pad_rc, gpu_rc = -1, hook_rc = -1, population_rc = -1, profile_rc = -1;
+    int pad_rc, gpu_rc = -1, hook_rc = -1, population_rc = -1;
     (void)argc;
     (void)argv;
     pad_rc = cotw_pad_worker_start();
@@ -41,12 +40,9 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
         gpu_rc = cotw_overlay_gpu_init();
         if (gpu_rc == 0)
             hook_rc = cotw_gnm_hook_install();
-        if (hook_rc == 7) {
+        if (hook_rc == 7)
             population_rc = cotw_population_hook_install();
-            profile_rc = cotw_profile_hook_install();
-        }
         cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
-        cotw_pad_worker_set_profile_hook_ready(profile_rc == 1);
         if (hook_rc != 7) {
             cotw_gnm_hook_remove();
             if (gpu_rc == 0)
@@ -54,17 +50,13 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
             cotw_pad_worker_stop();
         }
     }
-    final_printf("pad=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4) animal_hook=%d profile_hook=%d; open chord R1 + Square\n",
-                 pad_rc, gpu_rc, hook_rc, population_rc, profile_rc);
+    final_printf("pad=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4) animal_hook=%d; open chord R1 + Square\n",
+                 pad_rc, gpu_rc, hook_rc, population_rc);
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                  hook_rc == 7
-                    ? (population_rc == 1 && profile_rc == 1
-                        ? "COTWMenu loaded; overlay, animal, and profile hooks installed.\n"
-                        : (population_rc == 1
-                            ? "COTWMenu loaded; animal hook installed; profile boosts local-only.\n"
-                            : (profile_rc == 1
-                                ? "COTWMenu loaded; profile hook installed; animal options local-only.\n"
-                                : "COTWMenu loaded; overlay active; animal and profile options local-only.\n")))
+                    ? (population_rc == 1
+                        ? "COTWMenu loaded; overlay and experimental reserve hook installed; player boosts offline.\n"
+                        : "COTWMenu loaded; overlay active; reserve hook unavailable; player boosts offline.\n")
                     : "COTWMenu loaded; required overlay hooks incomplete; no in-game menu is active.\n");
     return 0;
 }
@@ -73,7 +65,6 @@ int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
-    cotw_profile_hook_remove();
     cotw_population_hook_remove();
     cotw_gnm_hook_remove();
     cotw_overlay_gpu_shutdown();
@@ -95,7 +86,6 @@ int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
 {
     (void)argc;
     (void)args;
-    cotw_profile_hook_remove();
     cotw_population_hook_remove();
     cotw_gnm_hook_remove();
     cotw_overlay_gpu_shutdown();
