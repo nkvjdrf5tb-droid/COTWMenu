@@ -55,6 +55,8 @@ jobs:
           /tmp/test_fur_tables
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c src/population_data.c tests/test_population_data.c -o /tmp/test_population_data
           /tmp/test_population_data
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/profile_data.c tests/test_profile_data.c -o /tmp/test_profile_data
+          /tmp/test_profile_data
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c src/population_data.c tests/test_population_data.c -o /tmp/test_population_data
           /tmp/test_population_data
           cc -std=c11 -Wall -Wextra -Werror -I"$OO_PS4_TOOLCHAIN/include" -Isrc src/menu_model.c src/pad_input.c tests/test_pad_input.c -o /tmp/test_pad_input
