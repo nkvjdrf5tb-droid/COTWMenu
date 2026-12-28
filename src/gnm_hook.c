@@ -8,6 +8,7 @@
 #include "gnm_hook.h"
 #include "pm4_runtime.h"
 #include "overlay_gpu.h"
+#include "pad_worker.h"
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
 #define COTW_TARGET_VERSION "02.11"
@@ -21,9 +22,14 @@ typedef int32_t (*gnm_submit_flip_fn)(
     uint32_t, uint32_t, uint32_t, int64_t);
 
 static uintptr_t *g_slots[COTW_MAX_GNM_IMPORTS];
+static uintptr_t *g_pad_slots[COTW_MAX_GNM_IMPORTS];
+static uintptr_t g_pad_originals[COTW_MAX_GNM_IMPORTS];
+static size_t g_pad_slot_count;
 static uintptr_t g_originals[COTW_MAX_GNM_IMPORTS];
 static size_t g_slot_count;
 static gnm_submit_flip_fn g_original_submit;
+typedef int32_t (*pad_read_fn)(int32_t, OrbisPadData *);
+static pad_read_fn g_original_pad_read;
 static OrbisPthreadMutex g_target_mutex;
 static int g_target_mutex_ready;
 static int g_hook_installed;
@@ -124,6 +130,18 @@ static int restore_pointer(uintptr_t *slot, uintptr_t replacement)
         (void)sceKernelMprotect((void *)page, (size_t)page_size,
                                 old_protection);
     return 0;
+}
+
+static int32_t pad_read_hook(int32_t handle, OrbisPadData *data)
+{
+    pad_read_fn original = g_original_pad_read;
+    int32_t result;
+    __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    result = original ? original(handle, data) : -1;
+    if (result == 0 && data)
+        cotw_pad_worker_process(data);
+    __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    return result;
 }
 
 static int32_t gnm_submit_flip_hook(
@@ -261,6 +279,38 @@ int cotw_gnm_hook_install(void)
 
     g_slot_count = patched;
     g_hook_installed = 1;
+
+    /* If the main executable imports scePadReadState directly, intercept it
+     * so menu navigation can consume its controls before the game sees them. */
+    {
+        uintptr_t *pad_found[COTW_MAX_GNM_IMPORTS] = {0};
+        size_t pad_found_count = cotw_elf_find_import_slots(
+            (void *)(uintptr_t)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
+            "scePadReadState", pad_found, COTW_MAX_GNM_IMPORTS,
+            mapped_readable, 0);
+        uintptr_t pad_first_original = 0;
+        size_t pad_patched = 0;
+        for (size_t i = 0; i < pad_found_count; ++i) {
+            uintptr_t current = __atomic_load_n(pad_found[i], __ATOMIC_ACQUIRE);
+            if (!current || current == (uintptr_t)pad_read_hook)
+                continue;
+            if (!pad_first_original) {
+                pad_first_original = current;
+                g_original_pad_read = (pad_read_fn)current;
+            }
+            if (current != pad_first_original) continue;
+            uintptr_t original = 0;
+            if (patch_pointer(pad_found[i], (uintptr_t)pad_read_hook,
+                              &original) == 0 && original == pad_first_original) {
+                g_pad_slots[pad_patched] = pad_found[i];
+                g_pad_originals[pad_patched] = original;
+                pad_patched++;
+            }
+        }
+        g_pad_slot_count = pad_patched;
+        cotw_pad_worker_set_hook_active(pad_patched != 0);
+    }
+
     return (int)patched;
 }
 
@@ -273,15 +323,23 @@ void cotw_gnm_hook_remove(void)
             (uintptr_t)gnm_submit_flip_hook)
             (void)restore_pointer(g_slots[i], g_originals[i]);
     }
+    for (size_t i = 0; i < g_pad_slot_count; ++i) {
+        if (__atomic_load_n(g_pad_slots[i], __ATOMIC_ACQUIRE) ==
+            (uintptr_t)pad_read_hook)
+            (void)restore_pointer(g_pad_slots[i], g_pad_originals[i]);
+    }
+    cotw_pad_worker_set_hook_active(0);
 
-    for (unsigned waited = 0;
-         waited < 2000 && __atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE);
-         ++waited)
+    /* No callback may still be executing when the module and GPU resources
+     * are released by plugin_unload. */
+    while (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE))
         sceKernelUsleep(1000);
 
     g_hook_installed = 0;
     g_slot_count = 0;
+    g_pad_slot_count = 0;
     g_original_submit = 0;
+    g_original_pad_read = 0;
     if (g_target_mutex_ready) {
         (void)scePthreadMutexDestroy(&g_target_mutex);
         g_target_mutex_ready = 0;
