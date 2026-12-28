@@ -7,7 +7,7 @@ CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
           -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include \
           -I$(GOLDHEN_SDK)/include
 LDFLAGS := -m elf_x86_64 -pie --script $(OO_PS4_TOOLCHAIN)/link.x \
-           -e _init --eh-frame-hdr -L$(OO_PS4_TOOLCHAIN)/lib \
+           -u _init -e _init --eh-frame-hdr -L$(OO_PS4_TOOLCHAIN)/lib \
            -lSceLibcInternal -lkernel -lSceSysmodule
 
 .PHONY: all clean
