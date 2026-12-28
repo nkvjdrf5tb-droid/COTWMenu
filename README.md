@@ -17,4 +17,4 @@ Game-changing actions remain disabled. Rare-fur selection is local menu state on
 
 ## Build
 
-GitHub Actions builds the SPRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. The CI artifact is a development build, not a hardware-validated release.
+GitHub Actions builds the GoldHEN PRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. The CI artifact is a development build, not a hardware-validated release.
