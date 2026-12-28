@@ -149,11 +149,9 @@ static void profile_copy_hook(void *out, const void *in)
         original(out, in);
     if (out && range_has_protection(out, COTW_PROFILE_MIN_BYTES,
                                     COTW_PROT_READ | COTW_PROT_WRITE)) {
-        uintptr_t previous = __atomic_exchange_n(
-            &g_profile_data, (uintptr_t)out, __ATOMIC_ACQ_REL);
-        if (previous != (uintptr_t)out)
-            __atomic_store_n(&g_weapons_unlocked_profile, (uintptr_t)0,
-                             __ATOMIC_RELEASE);
+        __atomic_store_n(&g_profile_data, (uintptr_t)out, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_weapons_unlocked_profile, (uintptr_t)0,
+                         __ATOMIC_RELEASE);
         apply_profile_boosts(out);
     }
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
