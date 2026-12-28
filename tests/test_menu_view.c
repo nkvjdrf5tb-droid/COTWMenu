@@ -19,9 +19,13 @@ int main(void)
     assert(view.full_screen == 1);
     assert(view.nrows == 7);
     assert(strcmp(view.rows[0].label, "Rare fur preference (local)") == 0);
+    assert(strstr(view.note, "LOCAL ONLY") != 0);
     assert(view.rows[0].kind == VOV_TOGGLE);
     assert(view.rows[2].tag == VOV_TAG_INERT);
     assert(strcmp(view.rows[2].value, "LOCKED") == 0);
+    state.rare_fur_hook_ready = 1;
+    assert(cotw_menu_build_view(&state, &view) == 1);
+    assert(strstr(view.note, "HOOK READY") != 0);
 
     state.page = COTW_PAGE_PLAYER;
     state.selected = 1;
