@@ -1,20 +1,23 @@
 #include <assert.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include "overlay_cmd.h"
+#include "osd8_shader.h"
 #include "vov.h"
 
 int main(void)
 {
     cotw_pm4_target target;
     uint8_t palette[VOV_PAL_SZ];
-    uint8_t pixels[VOV_PIX_SZ];
+    uint8_t *pixels = (uint8_t *)malloc(VOV_PIX_SZ);
     uint32_t table[0x230 / 4];
     uint32_t shader[OSD8_NWORDS];
     uint32_t dcb[32];
     uint32_t size = 0;
 
     memset(&target, 0, sizeof(target));
+    assert(pixels != 0);
     memset(table, 0xA5, sizeof(table));
     memset(dcb, 0, sizeof(dcb));
     target.base_address = 0x0000123456789A00ull;
@@ -56,5 +59,6 @@ int main(void)
     target.regs[4] = (7u << 2);
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
                                   shader, dcb, &size) == 0);
+    free(pixels);
     return 0;
 }
