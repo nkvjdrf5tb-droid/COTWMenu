@@ -13,7 +13,8 @@ int main(void)
     state.visible = 1;
     assert(cotw_menu_build_view(&state, &view) == 1);
     assert(strcmp(view.title, "COTW MENU") == 0);
-    assert(strcmp(view.status, "ANIMALS") == 0);
+    assert(strcmp(view.section, "ANIMALS") == 0);
+    assert(strcmp(view.status, "R1 + SQUARE CLOSE") == 0);
     assert(view.show_fps == 0);
     assert(view.full_screen == 1);
     assert(view.nrows == 4);
@@ -25,7 +26,7 @@ int main(void)
     state.page = COTW_PAGE_PLAYER;
     state.selected = 1;
     assert(cotw_menu_build_view(&state, &view) == 1);
-    assert(strcmp(view.status, "PLAYER") == 0);
+    assert(strcmp(view.section, "PLAYER") == 0);
     assert(view.sel == 1);
     assert(strcmp(view.rows[1].label, "Add XP") == 0);
     return 0;
