@@ -56,6 +56,7 @@ typedef struct {
     uint8_t selected;
     uint8_t visible;
     uint8_t animal_hook_ready;
+    uint8_t profile_hook_ready;
     uint8_t toggles[COTW_MENU_PAGE_COUNT][COTW_MENU_MAX_ENTRIES];
     uint32_t revision;
 } cotw_menu_state;
