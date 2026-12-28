@@ -304,15 +304,18 @@ int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix, unsigne
         if (m->full_screen) rect(&c, 0, 0, W, (int)H, C_INK);
         rect(&c, 0, yoff, W, HEAD, C_YELLOW);
         char line[64], t[44];
+        int x = PAD;
         upper(t, m->title[0] ? m->title : "GAME", sizeof(t));
         const int room = W - 2 * PAD - 70;
         fit_words(t, room);
         text(&c, &vov_mono20, PAD, yoff + 40, t, C_INK, C_YELLOW, 1, W - PAD - 70);
         mark(&c, W - PAD - 56, yoff + 22, 14);
-        fmt_x10(line, (m->out_fps_x10 + 5) / 10 * 10, 0);
-        x = text(&c, &vov_big84, PAD - 4, yoff + 134, line, C_INK, C_YELLOW, -2, 0);
-        char from[24] = "FROM "; fmt_x10(from + 5, (m->game_fps_x10 + 5) / 10 * 10, 0);
-        if (key.out_fps_x10 != key.game_fps_x10) text(&c, &vov_mono20, x + 12, yoff + 130, from, C_INK, C_YELLOW, 1, 0);   // nothing is generated: one number
+        if (m->show_fps) {
+            fmt_x10(line, (m->out_fps_x10 + 5) / 10 * 10, 0);
+            x = text(&c, &vov_big84, PAD - 4, yoff + 134, line, C_INK, C_YELLOW, -2, 0);
+            char from[24] = "FROM "; fmt_x10(from + 5, (m->game_fps_x10 + 5) / 10 * 10, 0);
+            if (key.out_fps_x10 != key.game_fps_x10) text(&c, &vov_mono20, x + 12, yoff + 130, from, C_INK, C_YELLOW, 1, 0);
+        }
         if (m->status[0]) { upper(t, m->status, sizeof(t)); text(&c, &vov_mono20, PAD, yoff + 158, t, C_INK, C_YELLOW, 0, W - PAD); }
         for (int i = 0; i < nrows; i++) {
             int ri = first + i;
