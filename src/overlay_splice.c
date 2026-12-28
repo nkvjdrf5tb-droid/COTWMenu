@@ -40,7 +40,7 @@ int cotw_overlay_splice(
     }
 
     if (tail_offset_dwords) {
-        if (count >= 17u) return 0;
+        if (count >= 16u) return 0;
         output_sizes[last] = tail_offset_dwords * 4u;
         output_dcb[count] = overlay_dcb;
         output_sizes[count] = overlay_size;
