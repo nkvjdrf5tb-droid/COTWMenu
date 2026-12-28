@@ -18,13 +18,13 @@ All 26,960 animal records across the seven populated exports have a zero feature
 
 Community research projects report that bit 0 of `FeatureModifiers` represents the Great One flag and that changing this bit in an existing 32-byte record is a same-size population edit. A separate read-only tracker describes the field as containing Great One/scripted flags. Treat this as a strong research lead, not a verified runtime feature for this plugin.
 
-The MIT-licensed Waypoint project documents a deterministic fur draw recovered by disassembling AnimalPopulationScanner.exe: one MSVC LCG step (`seed * 0x343FD + 0x269EC3`), 15-bit mantissa extraction, then a weighted lookup by species and gender. Its 127-species table and hash mapping are included in `src/fur_tables.c` with attribution. The lookup is suitable for seed prediction, but the vendor scanner is not the PS4 game executable; confirm table compatibility with CUSA08661 02.11 before using a predicted seed to mutate live state. A separate Great One fur table is available for Grey Wolf (nine 25-weight variants, total 225) and is exposed only as a pure seed lookup.
+The MIT-licensed Waypoint project documents a deterministic fur draw recovered by disassembling AnimalPopulationScanner.exe: one MSVC LCG step (`seed * 0x343FD + 0x269EC3`), 15-bit mantissa extraction, then a weighted lookup by species and gender. Its 127-species table and hash mapping are included in `src/fur_tables.c` with attribution. The lookup is suitable for seed prediction, but the vendor scanner is not the PS4 game executable; confirm table compatibility with CUSA08661 02.11 before using a predicted seed to mutate live state.
 
 ## Candidate live runtime mirrors (not verified)
 
 `src/population_data.h` defines candidate C++ vector and animal/group/population/reserve layouts so the rare-fur helper can be host-tested. The vector mirrors assume the common 0x20-byte allocator/begin/end/capacity representation. The candidate group, population, and reserve sizes are hypotheses from reverse-engineering leads; they have not been confirmed against the PS4 CUSA08661 02.11 process. The helper is deliberately not called by plugin startup or the menu until a live reserve pointer and every structure offset are validated.
 
-The pure transformer has two separate paths: ordinary rare-fur preference changes only animals with zero feature modifiers and no scripted flag; the Great One fur helper targets only records whose feature-modifier bit 0 is set, then assigns a Grey Wolf Great One seed for the requested variant. Both are host-tested against synthetic records only. Because bit 0 and the candidate runtime layouts are not validated on PS4 02.11, neither helper is called by plugin startup or the menu.
+The pure transformer has one path: ordinary rare-fur preference changes only animals with zero feature modifiers and no scripted flag. It is host-tested against synthetic records only. Because the candidate runtime layouts are not yet validated on PS4 02.11, the helper is not called by plugin startup or the menu.
 
 ## Implementation constraints
 
@@ -36,7 +36,7 @@ The pure transformer has two separate paths: ordinary rare-fur preference change
 
 ## References
 
-- `OtavioProcopio/great-cotw-one`, late-2026 save knowledge note: animal record layout, reported feature bit 0, same-size edits, and unknown seed-to-fur algorithm.
+- Community reverse-engineering notes on Great One save flags are treated as leads only; no third-party proprietary Great One tables are included.
 - `jlcuenca00/cotw-live-tracker`, read-only population scanner documentation: independent description of Great One/scripted flags and VisualVariationSeed, based on a different PC build.
 
 These references are reverse-engineering leads, not proof that the same live memory layout or executable offsets apply to PS4 CUSA08661 version 02.11.
