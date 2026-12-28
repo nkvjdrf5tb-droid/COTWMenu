@@ -38,7 +38,7 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
     }
 
     (void)snprintf(out_view->note, sizeof(out_view->note),
-                   "GAME FEATURES NEED VERIFIED 02.11 BINDINGS");
+                   "GAME BINDINGS UNVERIFIED");
     (void)snprintf(out_view->hints, sizeof(out_view->hints),
                    "UP/DOWN SELECT   X APPLY   O CLOSE");
     return 1;
