@@ -6,8 +6,18 @@
 
 _Static_assert(sizeof(cotw_game_vector) == 0x20, "game vector layout");
 _Static_assert(sizeof(cotw_animal_runtime) == 0x20, "animal runtime layout");
+_Static_assert(offsetof(cotw_animal_runtime, gender) == 0x00, "animal gender offset");
+_Static_assert(offsetof(cotw_animal_runtime, weight) == 0x04, "animal weight offset");
+_Static_assert(offsetof(cotw_animal_runtime, score) == 0x08, "animal score offset");
+_Static_assert(offsetof(cotw_animal_runtime, feature_modifiers) == 0x0C,
+               "animal feature-modifier offset");
+_Static_assert(offsetof(cotw_animal_runtime, is_scripted) == 0x0D,
+               "animal scripted flag offset");
 _Static_assert(offsetof(cotw_animal_runtime, visual_variation_seed) == 0x10,
                "animal seed offset");
+_Static_assert(offsetof(cotw_animal_runtime, id) == 0x14, "animal id offset");
+_Static_assert(offsetof(cotw_animal_runtime, map_x) == 0x18, "animal map X offset");
+_Static_assert(offsetof(cotw_animal_runtime, map_y) == 0x1C, "animal map Y offset");
 _Static_assert(sizeof(cotw_animal_group_runtime) == 0x50, "group runtime layout");
 _Static_assert(offsetof(cotw_animal_group_runtime, need_zone_path_guids) == 0x08,
                "group need-zone vector offset");
@@ -23,6 +33,12 @@ _Static_assert(offsetof(cotw_animal_population_runtime, repopulate_data) == 0x28
                "population repopulate vector offset");
 _Static_assert(offsetof(cotw_animal_population_runtime, initial_total_score) == 0x48,
                "population initial score offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, initial_num_animals) == 0x4C,
+               "population initial animal count offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, revision) == 0x50,
+               "population revision offset");
+_Static_assert(offsetof(cotw_animal_population_runtime, replenishment_skip_counter) == 0x78,
+               "population skip-counter offset");
 _Static_assert(offsetof(cotw_animal_population_runtime, group_to_warren_id) == 0x58,
                "population warren vector offset");
 _Static_assert(offsetof(cotw_animal_population_runtime, conditions_fulfilled) == 0x80,
@@ -35,6 +51,8 @@ _Static_assert(offsetof(cotw_population_reserve_runtime, hunting_pressure_map) =
                "reserve hunting-pressure vector offset");
 _Static_assert(offsetof(cotw_population_reserve_runtime, reserve_seed) == 0x48,
                "reserve seed offset");
+_Static_assert(offsetof(cotw_population_reserve_runtime, atypicals_cooldown_time) == 0x4C,
+               "reserve atypicals cooldown offset");
 
 static int memory_range_ok(cotw_population_memory_check_fn check,
                             const void *address, size_t bytes,
