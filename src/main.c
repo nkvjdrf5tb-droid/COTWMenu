@@ -1,10 +1,12 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <Common.h>
 #include "menu_model.h"
 #include "pad_worker.h"
 #include "gnm_hook.h"
+#include "overlay_gpu.h"
 
 #define attr_public __attribute__((visibility("default")))
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
@@ -29,15 +31,23 @@ static void write_marker(const char *path, const char *message)
 
 int32_t attr_public plugin_load(int32_t argc, const char *argv[])
 {
-    int rc;
+    int pad_rc, gpu_rc = -1, hook_rc = -1;
     (void)argc;
     (void)argv;
-    rc = cotw_pad_worker_start();
-    final_printf("menu model initialized; game-owned pad observer start=%d; open chord R1 + Square\n", rc);
+    pad_rc = cotw_pad_worker_start();
+    if (pad_rc == 0) {
+        gpu_rc = cotw_overlay_gpu_init();
+        if (gpu_rc == 0)
+            hook_rc = cotw_gnm_hook_install();
+        if (hook_rc < 0 && gpu_rc == 0)
+            cotw_overlay_gpu_shutdown();
+    }
+    final_printf("pad=%d overlay_memory=%d gnm_flip_hook=%d; open chord R1 + Square\n",
+                 pad_rc, gpu_rc, hook_rc);
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
-                 rc == 0
-                    ? "COTWMenu plugin loaded; controller observer started.\n"
-                    : "COTWMenu plugin loaded; controller observer failed to start.\n");
+                 hook_rc > 0
+                    ? "COTWMenu loaded; full-screen overlay hook installed.\n"
+                    : "COTWMenu loaded; overlay hook unavailable; no in-game menu is active.\n");
     return 0;
 }
 
@@ -45,8 +55,10 @@ int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
+    cotw_gnm_hook_remove();
+    cotw_overlay_gpu_shutdown();
     cotw_pad_worker_stop();
-    final_printf("plugin_unload executed; controller observer stopped.\n");
+    final_printf("plugin_unload executed; overlay hook and controller observer stopped.\n");
     return 0;
 }
 
@@ -64,6 +76,7 @@ int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
     (void)argc;
     (void)args;
     cotw_gnm_hook_remove();
+    cotw_overlay_gpu_shutdown();
     cotw_pad_worker_stop();
     return 0;
 }
