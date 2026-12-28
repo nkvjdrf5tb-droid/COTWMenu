@@ -17,7 +17,7 @@ all: build/COTWMenu.sprx
 build:
 	mkdir -p build
 
-build/main.o: src/main.c src/menu_model.h src/pad_input.h | build
+build/main.o: src/main.c src/menu_model.h src/pad_input.h src/pad_worker.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
 build/menu_model.o: src/menu_model.c src/menu_model.h | build
@@ -26,8 +26,11 @@ build/menu_model.o: src/menu_model.c src/menu_model.h | build
 build/pad_input.o: src/pad_input.c src/pad_input.h src/menu_model.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-build/COTWMenu.elf: build/main.o build/menu_model.o build/pad_input.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
-	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/menu_model.o build/pad_input.o -o $@ $(LDFLAGS)
+build/pad_worker.o: src/pad_worker.c src/pad_worker.h src/pad_input.h src/menu_model.h | build
+	$(CC) $(CFLAGS) -o $@ $<
+
+build/COTWMenu.elf: build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
+	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o -o $@ $(LDFLAGS)
 
 build/COTWMenu.sprx: build/COTWMenu.elf
 	$(OO_PS4_TOOLCHAIN)/bin/linux/create-fself -in=$< -out=$@ --lib=COTWMenu.sprx --paid 0x3800000000000011
