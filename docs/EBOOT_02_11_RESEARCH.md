@@ -120,15 +120,15 @@ RVA `0x118F790`. The callsite's 25 bytes and the callee's 14-byte prologue are
 checked byte-for-byte before the plugin installs its hook.
 
 The reserve deserializer has signature equivalent to
-`void DeserializeReserve(RuntimeReserve *out, const SaveReserve *in)`.
-It expands the serialized population array (source stride `0x60`) into a
-runtime vector of population objects (destination stride `0xA0`), calling
+`int32_t DeserializeReserve(ExpandedReserveSaveData *out, const CompactSaveReserveData *in)`.
+It expands the serialized population array (source stride `0x60`) into
+expanded save-data objects with C++ vectors (destination stride `0xA0`), calling
 `0x118F650` for each population. That function expands group objects from
 source stride `0x30` to runtime stride `0x50`, calling `0x1177390`.
 The group deserializer copies each 32-byte animal record into the runtime
 animal vector.
 
-The resulting runtime layouts are therefore:
+The resulting deserializer-output layouts are therefore:
 
 | Runtime object | Size | Confirmed fields |
 |---|---:|---|
@@ -141,13 +141,15 @@ The game vector is 32 bytes: allocator pointer, begin pointer, end pointer, and
 capacity pointer. These offsets are derived from the retail deserializer's
 actual loads, stores, vector operations, and loop strides, not from PC layouts.
 
-The PRX now hooks the reserve deserializer only when the title ID/version match
-CUSA08661/02.11 and both the expected callsite bytes and function prologue match.
-After the original deserializer returns, it applies the rare-fur seed transformer
-only when the menu preference is enabled. Every reserve load is processed once
-after deserialization; an already-loaded reserve is not retroactively changed.
-The hook's memory validator checks that every traversed vector is readable and
-that the animal array is writable. The hook is not yet hardware-tested.
+The PRX hooks this reserve save-data deserializer only when the title ID/version
+match CUSA08661/02.11 and both the expected callsite bytes and function prologue
+match. After the original deserializer returns, it applies the rare-fur seed
+transformer to the expanded save-data object only when the menu preference is
+enabled. The hook does not receive the larger live manager/actor objects. The
+game's later consumption of the modified save-data object, and the resulting
+fur change in spawned animals, still require PS4 hardware validation. An already
+loaded reserve is not retroactively changed. The hook's memory validator checks
+that every traversed vector is readable and that the animal array is writable.
 
 ## Seed generator confirmation
 
