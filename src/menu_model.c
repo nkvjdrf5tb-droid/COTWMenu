@@ -4,7 +4,7 @@
 #define ENTRY_ACTION(name)       { name, COTW_ENTRY_ACTION, 0, 0 }
 #define ENTRY_INFO(name)         { name, COTW_ENTRY_READONLY, 0, 1 }
 
-/* Local preference toggles do not claim to modify the live game. */
+/* Rare fur is applied during reserve load when the guarded hook is ready; other toggles are local preferences. */
 static const cotw_menu_entry animal_entries[] = {
     ENTRY_TOGGLE("Rare fur on reserve load", 0),
     ENTRY_TOGGLE("Wolf GO priority (local)", 1),
