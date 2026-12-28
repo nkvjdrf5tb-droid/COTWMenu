@@ -1,7 +1,11 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "plugin_common.h"
+#include <Common.h>
+
+#define attr_public __attribute__((visibility("default")))
+#define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
+#define final_printf(fmt, ...) klog("[COTWMenu] " fmt, ##__VA_ARGS__)
 
 attr_public const char *g_pluginName = "COTWMenu";
 attr_public const char *g_pluginDesc = "COTWMenu bootstrap load test";
