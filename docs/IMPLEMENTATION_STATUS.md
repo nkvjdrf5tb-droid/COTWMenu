@@ -19,9 +19,9 @@
 ## Not yet verified
 - The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
-- No live player, weapon, money, XP, spawn, or Great One action bindings have been verified. The reserve deserializer and animal population structure offsets are the exception and are documented in the EBOOT research note.
+- No live player, weapon, money, XP, or general spawn bindings have been verified. An opt-in experimental toggle sets the researched Great One bit on at most one Grey Wolf record per reserve, but the PS4 v02.11 spawn result is not yet hardware-validated.
 - Rare-fur seed mutation is now wired to the reserve deserializer at RVA `0x00118F790` and is opt-in (off by default). The hook checks the CUSA08661 02.11 process identity plus exact prologue and callsite bytes before patching. EBOOT disassembly confirms the compact reserve/population/group/animal layouts (`0x50/0xA0/0x50/0x20`) and four-pointer vectors. However, the fur tables originate from the PC scanner project, and their exact compatibility with PS4 02.11 spawn-time fur selection has not yet been confirmed on hardware. Treat the toggle as experimental; it applies during reserve load, not immediately to already-loaded animals.
-- Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
+- General spawn controls, non-wolf Great One controls, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
-Do not call the menu hardware-working until the full overlay and reserve hook have been validated on the target PS4. The rare-fur hook is opt-in and version/signature gated; all other gameplay actions remain disabled. Never reuse offsets from older game versions.
+Do not call the menu hardware-working until the full overlay and reserve hook have been validated on the target PS4. The rare-fur and experimental one-Great-One-wolf writes are opt-in and version/signature gated; all other gameplay actions remain disabled. Never reuse offsets from older game versions.
