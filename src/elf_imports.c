@@ -16,12 +16,13 @@ typedef struct elf_scan {
     const Elf64_Sym *symtab;
     const char *strtab;
     size_t strsz;
+    int is_et_exec;
 } elf_scan;
 
 static int checked_range(const elf_scan *s, uintptr_t address, size_t bytes)
 {
-    if (!address || bytes == 0 || address < s->base ||
-        address > s->base + s->size ||
+    if (!address || bytes == 0 || s->base > UINTPTR_MAX - s->size ||
+        address < s->base || address > s->base + s->size ||
         bytes > s->base + s->size - address)
         return 0;
     return !s->readable || s->readable((const void *)address, bytes, s->userdata);
@@ -30,11 +31,14 @@ static int checked_range(const elf_scan *s, uintptr_t address, size_t bytes)
 static uintptr_t resolve_vaddr(const elf_scan *s, uint64_t value)
 {
     uintptr_t p;
-    if (s->base <= UINTPTR_MAX - s->size &&
-        value >= s->base && value < s->base + s->size) {
+    if (s->base > UINTPTR_MAX - s->size) return 0;
+    if (s->is_et_exec && value >= s->base && value < s->base + s->size) {
         p = (uintptr_t)value;
     } else if (value < s->size && s->base <= UINTPTR_MAX - (uintptr_t)value) {
         p = s->base + (uintptr_t)value;
+    } else if (!s->is_et_exec &&
+               value >= s->base && value < s->base + s->size) {
+        p = (uintptr_t)value;
     } else {
         return 0;
     }
@@ -151,6 +155,7 @@ size_t cotw_elf_find_import_slots(void *image_base, size_t image_size,
     if (!checked_range(&scan, base + eh->e_phoff,
                        (size_t)eh->e_phnum * sizeof(Elf64_Phdr)))
         return 0;
+    scan.is_et_exec = (eh->e_type == ET_EXEC);
     ph = (const Elf64_Phdr *)(base + eh->e_phoff);
 
     for (uint16_t i = 0; i < eh->e_phnum; ++i) {
