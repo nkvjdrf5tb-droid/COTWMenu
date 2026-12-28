@@ -279,21 +279,6 @@ static void upper(char *d, const char *s, size_t cap)
     d[i] = 0;
 }
 
-// Drops words from the end until s is w wide, and what then stands there alone ("-", ":").
-static void fit_words(char *s, int w)
-{
-    size_t n = slen(s);
-    while (n && text_w(&vov_mono20, s, 1) > w) {
-        size_t k = n;
-        while (k && s[k - 1] != ' ') k--;
-        if (!k) k = n;   // one long word: a letter less
-        s[--k] = 0;
-        while (k && (s[k - 1] == ' ' || s[k - 1] == '-' || s[k - 1] == ':' || s[k - 1] == ',')) s[--k] = 0;
-        n = k;
-    }
-}
-
-// Left edge of a row's value (pill, squares or right-aligned text), as drawn by vov_menu.
 static int row_value_x(const VovRow *r, int W, int PAD, int scale)
 {
     if (r->kind == VOV_TOGGLE)
@@ -331,7 +316,7 @@ int vov_menu(const VovMenu *m, const uint8_t **pal, const uint8_t **pix,
 
     if (m->full_screen && nrows) {
         int fill_row = ((int)g_max_h - HEAD - FOOT) / nrows;
-        if (fill_row > ROW) ROW = fill_row;
+        ROW = fill_row;
         if (ROW > 180) ROW = 180;
         if (ROW < 32 * scale) {
             ROW = 32 * scale;
