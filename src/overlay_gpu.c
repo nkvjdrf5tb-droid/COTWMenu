@@ -15,6 +15,7 @@
 #define OVL_TABLE_OFFSET 0x400000u
 #define OVL_SHADER_OFFSET 0x401000u
 #define OVL_DCB_OFFSET 0x402000u
+#define OVL_MARKER_OFFSET 0x403000u
 #define OVL_ALLOC_BYTES 0x410000u
 #define OVL_BITMAP_BYTES 0x400000u
 #define OVL_TABLE_OFFSET 0x400000u
@@ -62,6 +63,7 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     const uint8_t *palette = 0, *pixels = 0;
     unsigned width = 0, height = 0;
     uint8_t *table, *shader, *dcb;
+    volatile uint64_t *marker;
     uint32_t size = 0;
 
     if (!g_overlay_ready || !out_dcb || !out_size || !target)
@@ -76,10 +78,12 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
     table = (uint8_t *)g_overlay_memory + OVL_TABLE_OFFSET;
     shader = (uint8_t *)g_overlay_memory + OVL_SHADER_OFFSET;
     dcb = (uint8_t *)g_overlay_memory + OVL_DCB_OFFSET;
+    marker = (volatile uint64_t *)(g_overlay_memory + OVL_MARKER_OFFSET);
+    *marker = 0;
 
     if (!cotw_overlay_build_dcb(target, palette, pixels,
                                 (uint32_t *)table, (const uint32_t *)shader,
-                                (uint32_t *)dcb, &size))
+                                marker, (uint32_t *)dcb, &size))
         return 0;
 
     __asm__ volatile("sfence" ::: "memory");
