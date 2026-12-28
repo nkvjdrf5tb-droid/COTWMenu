@@ -4,6 +4,7 @@
 #include <Common.h>
 #include "menu_model.h"
 #include "pad_worker.h"
+#include "gnm_hook.h"
 
 #define attr_public __attribute__((visibility("default")))
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
@@ -62,6 +63,7 @@ int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
 {
     (void)argc;
     (void)args;
+    cotw_gnm_hook_remove();
     cotw_pad_worker_stop();
     return 0;
 }
