@@ -55,8 +55,8 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                  hook_rc == 7
                     ? (population_rc == 1
-                        ? "COTWMenu loaded; overlay active; rare-fur reserve hook installed.\n"
-                        : "COTWMenu loaded; overlay active; rare-fur remains local-only.\n")
+                        ? "COTWMenu loaded; overlay active; rare-fur and experimental Great One wolf hooks installed.\n"
+                        : "COTWMenu loaded; overlay active; rare-fur and Great One wolf remain local-only.\n")
                     : "COTWMenu loaded; required overlay hooks incomplete; no in-game menu is active.\n");
     return 0;
 }
