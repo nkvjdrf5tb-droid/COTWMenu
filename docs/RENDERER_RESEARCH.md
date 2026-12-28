@@ -35,3 +35,16 @@ commands, and the original final DCB is truncated before the packet. This
 avoids guessing a variable-length PM4 packet boundary. If the signature is
 absent, the original submit is forwarded unchanged.
 Reference implementation: https://github.com/Faultz/libpsrender/blob/main/libpsrender/source/renderer/render_context.cpp
+
+### OSD8 shader binding contract
+
+The palette compositor follows the public `vcfg-labs/vcfg` OSD8 shader
+contract: T#current at byte offset `0x20`, T#output at `0x40`, palette
+buffer at `0x200`, pixel-index buffer at `0x210`, and four config dwords at
+`0x220`. The local command builder uses matching dword offsets (8, 16, 128,
+132, and 136). The shader dispatch uses 8x8 pixel groups and the image
+descriptor's actual width/height bounds-check stores. The CPU canvas is
+1920x1088 (16-row aligned); on a 1080p target, the image descriptor clips the
+last eight rows safely.
+Reference shader source:
+https://github.com/vcfg-labs/vcfg/blob/main/overlay/osd8.ll
