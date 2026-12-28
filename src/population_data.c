@@ -5,10 +5,10 @@
 #include "fur_tables.h"
 
 _Static_assert(sizeof(cotw_game_vector) == 0x20, "game vector layout");
-_Static_assert(offsetof(cotw_game_vector, begin) == 0x00, "vector begin offset");
-_Static_assert(offsetof(cotw_game_vector, end) == 0x08, "vector end offset");
-_Static_assert(offsetof(cotw_game_vector, capacity) == 0x10, "vector capacity offset");
-_Static_assert(offsetof(cotw_game_vector, reserved) == 0x18, "vector reserved offset");
+_Static_assert(offsetof(cotw_game_vector, allocator) == 0x00, "vector allocator offset");
+_Static_assert(offsetof(cotw_game_vector, begin) == 0x08, "vector begin offset");
+_Static_assert(offsetof(cotw_game_vector, end) == 0x10, "vector end offset");
+_Static_assert(offsetof(cotw_game_vector, capacity) == 0x18, "vector capacity offset");
 _Static_assert(sizeof(cotw_animal_runtime) == 0x20, "animal runtime layout");
 _Static_assert(offsetof(cotw_animal_runtime, gender) == 0x00, "animal gender offset");
 _Static_assert(offsetof(cotw_animal_runtime, weight) == 0x04, "animal weight offset");
