@@ -2142,6 +2142,61 @@ int cotw_fur_draw(uint32_t species_hash, uint8_t gender, uint32_t seed,
     return 0;
 }
 
+int cotw_fur_make_rare_seed(uint32_t species_hash, uint8_t gender,
+                            uint32_t salt, uint32_t *out_seed,
+                            const char **out_variant)
+{
+    const FurTable *table = table_for(species_hash, gender);
+    uint32_t begin[20], end[20], entry_index[20];
+    uint32_t range_count = 0, total_mantissas = 0, cumulative = 0;
+    if (!table || !out_seed) return 0;
+
+    for (uint32_t i = 0; i < table->count && i < 20u; ++i) {
+        const FurVariant *entry = &g_variants[table->first + i];
+        uint32_t next = cumulative + entry->weight;
+        if (entry->weight == 0) break;
+        if ((uint64_t)entry->weight * 100u <= table->total) {
+            uint64_t lo = ((uint64_t)cumulative * 32768u +
+                           table->total - 1u) / table->total;
+            uint64_t hi = ((uint64_t)next * 32768u +
+                           table->total - 1u) / table->total;
+            if (hi > 32768u) hi = 32768u;
+            if (lo < hi) {
+                begin[range_count] = (uint32_t)lo;
+                end[range_count] = (uint32_t)hi;
+                entry_index[range_count] = i;
+                total_mantissas += (uint32_t)(hi - lo);
+                ++range_count;
+            }
+        }
+        cumulative = next;
+    }
+    if (!total_mantissas) return 0;
+
+    uint32_t pick = salt % total_mantissas;
+    uint32_t mantissa = 0;
+    for (uint32_t i = 0; i < range_count; ++i) {
+        uint32_t count = end[i] - begin[i];
+        if (pick < count) {
+            mantissa = begin[i] + pick;
+            break;
+        }
+        pick -= count;
+    }
+
+    /* Invert the odd MSVC LCG multiplier modulo 2^32. */
+    uint32_t state = mantissa << 16;
+    *out_seed = (state - 0x00269EC3u) * 0xB9B33155u;
+    if (out_variant) {
+        const char *name = 0;
+        if (!cotw_fur_draw(species_hash, gender, *out_seed,
+                           &name, 0, 0))
+            return 0;
+        *out_variant = name;
+    }
+    return 1;
+}
+
 int cotw_fur_find_rare_seed(uint32_t species_hash, uint8_t gender,
                             uint32_t start_seed, uint32_t max_attempts,
                             uint32_t *out_seed, const char **out_variant)
