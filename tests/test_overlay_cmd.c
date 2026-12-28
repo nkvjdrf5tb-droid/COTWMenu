@@ -67,7 +67,7 @@ int main(void)
     assert(dcb[65] == (uint32_t)(uintptr_t)&marker);
     assert(dcb[67] == 1u && dcb[68] == 0u);
 
-    /* 720p selects a 1.75x source step and centers the 1088px source panel. */
+    /* 720p selects a 1.75x source step and centers the 1072px source panel. */
     target.width = 1280u;
     target.height = 720u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
