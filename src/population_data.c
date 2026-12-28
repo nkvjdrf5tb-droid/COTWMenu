@@ -36,12 +36,24 @@ _Static_assert(offsetof(cotw_population_reserve_runtime, hunting_pressure_map) =
 _Static_assert(offsetof(cotw_population_reserve_runtime, reserve_seed) == 0x48,
                "reserve seed offset");
 
+static int memory_range_ok(cotw_population_memory_check_fn check,
+                            const void *address, size_t bytes,
+                            int writable, void *userdata)
+{
+    return !check || (address && bytes &&
+           check(address, bytes, writable, userdata));
+}
+
 static int vector_count(const cotw_game_vector *vector, size_t stride,
-                        size_t maximum, size_t *out_count)
+                        size_t maximum, size_t *out_count,
+                        cotw_population_memory_check_fn check,
+                        void *userdata, int writable)
 {
     uintptr_t begin, end, capacity;
     size_t bytes, count;
-    if (!vector || !out_count || !stride) return 0;
+    if (!vector || !out_count || !stride ||
+        !memory_range_ok(check, vector, sizeof(*vector), 0, userdata))
+        return 0;
     begin = (uintptr_t)vector->begin;
     end = (uintptr_t)vector->end;
     capacity = (uintptr_t)vector->capacity;
@@ -51,17 +63,24 @@ static int vector_count(const cotw_game_vector *vector, size_t stride,
         return 0;
     bytes = (size_t)(end - begin);
     count = bytes / stride;
-    if (count > maximum) return 0;
+    if (count > maximum ||
+        !memory_range_ok(check, (const void *)begin, bytes,
+                         writable, userdata))
+        return 0;
     *out_count = count;
     return 1;
 }
 
-size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve)
+size_t cotw_population_apply_rare_fur_checked(
+    cotw_population_reserve_runtime *reserve,
+    cotw_population_memory_check_fn memory_check, void *userdata)
 {
     size_t population_count = 0, modified = 0, total_animals = 0;
-    if (!reserve || !vector_count(&reserve->populations,
-                                  sizeof(cotw_animal_population_runtime),
-                                  256u, &population_count))
+    if (!reserve ||
+        !memory_range_ok(memory_check, reserve, sizeof(*reserve), 0, userdata) ||
+        !vector_count(&reserve->populations,
+                      sizeof(cotw_animal_population_runtime),
+                      256u, &population_count, memory_check, userdata, 0))
         return 0;
 
     cotw_animal_population_runtime *populations =
@@ -69,16 +88,20 @@ size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve)
     for (size_t p = 0; p < population_count; ++p) {
         cotw_animal_population_runtime *population = &populations[p];
         size_t group_count = 0;
-        if (!vector_count(&population->groups, sizeof(cotw_animal_group_runtime),
-                          2048u, &group_count))
+        if (!memory_range_ok(memory_check, population, sizeof(*population),
+                             0, userdata) ||
+            !vector_count(&population->groups, sizeof(cotw_animal_group_runtime),
+                          2048u, &group_count, memory_check, userdata, 0))
             continue;
         cotw_animal_group_runtime *groups =
             (cotw_animal_group_runtime *)population->groups.begin;
 
         for (size_t g = 0; g < group_count; ++g) {
             size_t animal_count = 0;
-            if (!vector_count(&groups[g].animals, sizeof(cotw_animal_runtime),
-                              4096u, &animal_count))
+            if (!memory_range_ok(memory_check, &groups[g], sizeof(groups[g]),
+                                 0, userdata) ||
+                !vector_count(&groups[g].animals, sizeof(cotw_animal_runtime),
+                              4096u, &animal_count, memory_check, userdata, 1))
                 continue;
             if (animal_count > 100000u - total_animals)
                 return modified;
@@ -115,3 +138,7 @@ size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve)
     return modified;
 }
 
+size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve)
+{
+    return cotw_population_apply_rare_fur_checked(reserve, 0, 0);
+}
