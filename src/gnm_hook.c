@@ -422,6 +422,43 @@ int cotw_gnm_hook_install(void)
         cotw_pad_worker_set_hook_active(pad_patched != 0);
     }
 
+    /* Capture the game's actual scanout buffer addresses and format. The
+     * overlay is only allowed to touch the buffer selected for this flip. */
+    {
+        int32_t video_result = 0;
+        void *video_export = 0;
+        if (g_video_module < 0)
+            g_video_module = (int32_t)sceKernelLoadStartModule(
+                "libSceVideoOut.sprx", 0, 0, 0, 0, &video_result);
+        if (g_video_module >= 0 &&
+            sceKernelDlsym(g_video_module, "sceVideoOutRegisterBuffers",
+                           &video_export) >= 0 && video_export) {
+            uintptr_t *video_found[COTW_MAX_VIDEO_IMPORTS] = {0};
+            size_t video_found_count = cotw_elf_find_import_slots(
+                (void *)(uintptr_t)info.base_address,
+                COTW_MAIN_IMAGE_SCAN_LIMIT, "sceVideoOutRegisterBuffers",
+                video_found, COTW_MAX_VIDEO_IMPORTS, mapped_readable, 0);
+            g_original_video_register = (video_register_fn)video_export;
+            for (size_t i = 0; i < video_found_count; ++i) {
+                uintptr_t current = __atomic_load_n(video_found[i],
+                                                    __ATOMIC_ACQUIRE);
+                uintptr_t original = 0;
+                if (!current || current == (uintptr_t)video_register_hook)
+                    continue;
+                if (patch_pointer(video_found[i],
+                                  (uintptr_t)video_register_hook,
+                                  &original) == 0 && original) {
+                    g_video_slots[g_video_slot_count] = video_found[i];
+                    g_video_originals[g_video_slot_count] = original;
+                    g_video_slot_count++;
+                } else if (original) {
+                    (void)restore_pointer(video_found[i], original);
+                }
+                if (g_video_slot_count >= COTW_MAX_VIDEO_IMPORTS) break;
+            }
+        }
+    }
+
     return (int)patched;
 }
 
@@ -439,8 +476,14 @@ void cotw_gnm_hook_remove(void)
             (uintptr_t)pad_read_hook)
             (void)restore_pointer(g_pad_slots[i], g_pad_originals[i]);
     }
-    /* No callback may still be executing when the module and GPU resources
-     * are released by plugin_unload. */
+    for (size_t i = 0; i < g_video_slot_count; ++i) {
+        if (__atomic_load_n(g_video_slots[i], __ATOMIC_ACQUIRE) ==
+            (uintptr_t)video_register_hook)
+            (void)restore_pointer(g_video_slots[i], g_video_originals[i]);
+    }
+    /* Let any call that entered just before the GOT restore reach its active
+     * counter before waiting for all callbacks to drain. */
+    sceKernelUsleep(10000);
     while (__atomic_load_n(&g_active_calls, __ATOMIC_ACQUIRE))
         sceKernelUsleep(1000);
     cotw_pad_worker_set_hook_active(0);
@@ -448,8 +491,13 @@ void cotw_gnm_hook_remove(void)
     g_hook_installed = 0;
     g_slot_count = 0;
     g_pad_slot_count = 0;
+    g_video_slot_count = 0;
     g_original_submit = 0;
     g_original_pad_read = 0;
+    g_original_video_register = 0;
+    memset(g_video_buffers, 0, sizeof(g_video_buffers));
+    g_video_buffer_count = 0;
+    g_video_handle = -1;
     if (g_target_mutex_ready) {
         (void)scePthreadMutexDestroy(&g_target_mutex);
         g_target_mutex_ready = 0;
