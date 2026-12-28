@@ -1,24 +1,24 @@
 # Implementation status
 
-## Confirmed
-- Target: CUSA08661, installed game version 02.11.
-- Runtime target: PS4 14.05 with GoldHEN 2.4b19.x.
-- GoldHEN PRX bootstrap and remote OpenOrbis cross-build workflow.
-- Menu model with Animals, Player, Weapons, and Settings pages, plus a CPU-side 1920×1080 palette rasterizer and model-to-renderer view adapter.
-- Menu state supports selection movement, visibility toggle events, and local toggle values.
-- Controller input supports a fallback reader for the game-owned pad handle (`scePadGetHandle` / `scePadReadState`) and a version-gated import hook on the game's `scePadReadState` call; it does not call `scePadInit` or `scePadOpen`.
-- Physical R1 + Square and navigation button edges are translated into menu-model events; when the game pad import hook is available, menu buttons are masked before the game receives that pad sample.
-- Menu state snapshots are mutex-protected for the renderer.
-- A CPU-side fur lookup and bounded seed search are implemented using the MIT Waypoint project's per-species/per-gender tables and documented MSVC LCG draw. This predicts fur from a serialized seed; it is not a live-animal setter and table compatibility with PS4 02.11 still needs validation.
-- A bounded PM4 scanner reconstructs GNM color-target dimensions and base addresses from DCB context-register writes, including validated indirect-buffer chains.
-- An ELF64 dynamic-relocation parser and v02.11-gated GNM flip hook are implemented. The hook can append a separate OSD8 compute DCB without editing the game's original DCBs; GPU completion markers guard reusable overlay resources. This path has passed SDK cross-build and host-side command-builder tests, but has not been validated on a PS4.
+## Implemented in source
+- Target: CUSA08661, installed game version 02.11; runtime target PS4 14.05 with GoldHEN 2.4b19.x.
+- GoldHEN PRX bootstrap and OpenOrbis cross-build workflow.
+- Four-page menu model: Animals, Player, Weapons, and Settings.
+- Full-screen 1920×1072 VOV palette renderer with enlarged typography, page headings, row selection, toggle state, and navigation hints.
+- GPU-visible direct-memory ring for ten VOV frames, shader code, descriptor tables, and reusable DCB slots.
+- OSD8 compute DCB builder with explicit compute group size, target cache synchronization, dispatch barrier, and completion timestamp.
+- Bounded PM4 scanner that follows validated indirect-buffer chains and reconstructs color-target base, dimensions, format, and tile mode.
+- ELF64 relocation parser for locating the game's imported function slots.
+- Version-gated hooks for GNM flip submission, pad reads, and VideoOut buffer registration. The overlay path verifies that the scanned target matches the buffer selected for the pending flip.
+- Flip-tail parser and tested submit-array splice helper. The game's final flip packet is moved after the overlay DCB; original game DCB bytes are not modified.
+- R1 + Square menu toggle and controller navigation. When the pad import hook is available, menu controls are consumed before the game receives that pad sample.
+- Host regression tests for the menu model, controller input, VOV renderer, PM4 scanner/flip-tail parser, ELF relocations, overlay DCB builder, and DCB splice helper.
 
-## Not implemented
-- Hardware validation of the GPU compositor, PM4 descriptors, render-target format/tiling, and appended DCB on CUSA08661 v02.11.
-- Hardware validation that the pad import hook is found and correctly consumes menu buttons in CUSA08661 v02.11.
-- Verified COTW 02.11 gameplay function addresses and data bindings for animal/player/weapon actions.
-- Verified live animal fur/seed discovery or animal modification.
-- Working spawn, Great One, money, XP, or weapon-unlock actions.
+## Not yet verified
+- The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
+- The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
+- No COTW 02.11 gameplay addresses or live animal/player/weapon data bindings have been verified.
+- Rare-fur selection is currently local menu state only. Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
-Do not describe a bootstrap or menu-model artifact as a working in-game menu. Do not write to game memory or enable game-changing actions until the relevant structures and addresses are verified against CUSA08661 v02.11. Never reuse offsets from older game versions.
+Do not call the menu hardware-working until the full overlay has been validated on the target PS4. Do not write to game memory or enable game-changing actions until the relevant structures and addresses are verified against CUSA08661 v02.11. Never reuse offsets from older game versions.
