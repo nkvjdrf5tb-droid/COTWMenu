@@ -7,6 +7,7 @@
 #include "pad_worker.h"
 #include "gnm_hook.h"
 #include "overlay_gpu.h"
+#include "population_hook.h"
 
 #define attr_public __attribute__((visibility("default")))
 #define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
@@ -31,11 +32,12 @@ static void write_marker(const char *path, const char *message)
 
 int32_t attr_public plugin_load(int32_t argc, const char *argv[])
 {
-    int pad_rc, gpu_rc = -1, hook_rc = -1;
+    int pad_rc, population_rc = -1, gpu_rc = -1, hook_rc = -1;
     (void)argc;
     (void)argv;
     pad_rc = cotw_pad_worker_start();
     if (pad_rc == 0) {
+        population_rc = cotw_population_hook_install();
         gpu_rc = cotw_overlay_gpu_init();
         if (gpu_rc == 0)
             hook_rc = cotw_gnm_hook_install();
@@ -59,6 +61,7 @@ int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
+    cotw_population_hook_remove();
     cotw_gnm_hook_remove();
     cotw_overlay_gpu_shutdown();
     cotw_pad_worker_stop();
