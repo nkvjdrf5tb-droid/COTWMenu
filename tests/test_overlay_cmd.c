@@ -60,11 +60,11 @@ int main(void)
 
     target.slot = 1;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, dcb, &size) == 0);
+                                  shader, &marker, dcb, &size) == 0);
     target.slot = 0;
     target.regs[4] = (7u << 2);
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, dcb, &size) == 0);
+                                  shader, &marker, dcb, &size) == 0);
     free(pixels);
     return 0;
 }
