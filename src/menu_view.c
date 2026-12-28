@@ -46,8 +46,8 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
 
     (void)snprintf(out_view->note, sizeof(out_view->note),
                    state->rare_fur_hook_ready
-                       ? "RARE FUR HOOK READY | L1/R1 PAGE"
-                       : "RARE FUR LOCAL ONLY | L1/R1 PAGE");
+                       ? "RARE FUR + GO WOLF HOOK READY"
+                       : "RARE FUR / GO WOLF LOCAL ONLY");
     if (cotw_menu_get_toggle(state, COTW_PAGE_SETTINGS, 1)) {
         (void)snprintf(out_view->hints, sizeof(out_view->hints),
                        "UP/DOWN SELECT | LEFT/RIGHT CHANGE");
