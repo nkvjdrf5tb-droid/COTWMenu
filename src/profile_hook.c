@@ -45,6 +45,7 @@ static uint8_t g_original_bytes[COTW_PATCH_BYTES];
 static void *g_trampoline;
 static profile_copy_fn g_original_copy;
 static uintptr_t g_target_address;
+static volatile uintptr_t g_profile_data;
 static volatile uint32_t g_active_calls;
 static int g_hook_installed;
 
@@ -137,8 +138,19 @@ static void profile_copy_hook(void *out, const void *in)
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     if (original)
         original(out, in);
-    apply_profile_boosts(out);
+    if (out && range_has_protection(out, COTW_PROFILE_MIN_BYTES,
+                                    COTW_PROT_READ | COTW_PROT_WRITE)) {
+        __atomic_store_n(&g_profile_data, (uintptr_t)out, __ATOMIC_RELEASE);
+        apply_profile_boosts(out);
+    }
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+}
+
+void cotw_profile_hook_poll(void)
+{
+    uintptr_t profile = __atomic_load_n(&g_profile_data, __ATOMIC_ACQUIRE);
+    if (profile)
+        apply_profile_boosts((void *)profile);
 }
 
 int cotw_profile_hook_install(void)
@@ -152,6 +164,7 @@ int cotw_profile_hook_install(void)
 
     if (g_hook_installed)
         return 1;
+    __atomic_store_n(&g_profile_data, (uintptr_t)0, __ATOMIC_RELEASE);
 
     memset(&info, 0, sizeof(info));
     if (sys_sdk_proc_info(&info) != 0 ||
@@ -225,6 +238,7 @@ void cotw_profile_hook_remove(void)
     if (!g_hook_installed)
         return;
 
+    __atomic_store_n(&g_profile_data, (uintptr_t)0, __ATOMIC_RELEASE);
     if (range_has_protection((void *)g_target_address, COTW_PATCH_BYTES,
                              COTW_PROT_READ | COTW_PROT_EXEC)) {
         uint8_t installed_jump[COTW_PATCH_BYTES];
