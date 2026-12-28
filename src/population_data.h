@@ -58,9 +58,8 @@ typedef struct cotw_population_reserve_runtime {
     uint8_t reserved_4e[2];
 } cotw_population_reserve_runtime;
 
-/* Runtime layouts confirmed by the CUSA08661 v02.11 EBOOT deserializers.11 shows a 0x98-byte
- * runtime group stride and a 0x10C8-byte animal copy object. These compact
- * structs are NOT runtime objects and must never be passed live game pointers. */
+/* Compact records produced by the CUSA08661 v02.11 reserve-file deserializer.
+ * These are not the larger live manager/actor objects; do not pass live pointers. */
 typedef int (*cotw_population_memory_check_fn)(const void *address, size_t bytes,
                                                int writable, void *userdata);
 size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve);
