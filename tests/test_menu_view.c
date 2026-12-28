@@ -24,7 +24,7 @@ int main(void)
     assert(view.rows[0].kind == VOV_TOGGLE);
     assert(view.rows[2].tag == VOV_TAG_INERT);
     assert(strcmp(view.rows[2].value, "LOCKED") == 0);
-    state.rare_fur_hook_ready = 1;
+    state.animal_hook_ready = 1;
     assert(cotw_menu_build_view(&state, &view) == 1);
     assert(strstr(view.note, "GO WOLF HOOK READY") != 0);
 
