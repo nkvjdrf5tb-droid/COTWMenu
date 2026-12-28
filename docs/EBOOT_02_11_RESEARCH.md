@@ -3,8 +3,9 @@
 Input: version-matched `eboot(3).bin`, SHA-256
 `9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2`.
 
-These are static string/reflection observations only. They are not verified runtime
-addresses or writable offsets.
+The notes below distinguish static string/reflection observations from offsets and
+layouts confirmed by disassembly of this exact binary. Static analysis does not
+replace hardware validation of the live hook.
 
 ## Animal population save types
 
@@ -109,3 +110,51 @@ The runtime hook uses only these version-gated offsets and additionally requires
 each loaded GOT value to equal the corresponding resolved system export before
 patching it. A mismatch fails closed; the offsets are not generalized to other
 game versions or EBOOT hashes.
+
+
+## Reserve deserializer and live structure layouts confirmed by disassembly
+
+The exact 02.11 binary contains a reserve-data dispatch at RVA `0x1099C14`.
+It compares the type hash `0x480C5171`, then calls the reserve deserializer at
+RVA `0x118F790`. The callsite's 25 bytes and the callee's 14-byte prologue are
+checked byte-for-byte before the plugin installs its hook.
+
+The reserve deserializer has signature equivalent to
+`void DeserializeReserve(RuntimeReserve *out, const SaveReserve *in)`.
+It expands the serialized population array (source stride `0x60`) into a
+runtime vector of population objects (destination stride `0xA0`), calling
+`0x118F650` for each population. That function expands group objects from
+source stride `0x30` to runtime stride `0x50`, calling `0x1177390`.
+The group deserializer copies each 32-byte animal record into the runtime
+animal vector.
+
+The resulting runtime layouts are therefore:
+
+| Runtime object | Size | Confirmed fields |
+|---|---:|---|
+| Reserve | `0x50` | populations vector +`0x08`; hunting-pressure vector +`0x28`; reserve seed +`0x48`; atypical cooldown +`0x4C` |
+| Population | `0xA0` | name hash +`0x00`; groups vector +`0x08`; repopulate vector +`0x28`; initial score +`0x48`; group-to-warren vector +`0x58`; conditions vector +`0x80` |
+| Group | `0x50` | spawn area +`0x00`; need-zone vector +`0x08`; animals vector +`0x28`; group ID +`0x48` |
+| Animal | `0x20` | gender +`0x00`; weight +`0x04`; score +`0x08`; feature modifiers +`0x0C`; scripted +`0x0D`; visual seed +`0x10`; ID +`0x14`; map position +`0x18` |
+
+The game vector is 32 bytes: allocator pointer, begin pointer, end pointer, and
+capacity pointer. These offsets are derived from the retail deserializer's
+actual loads, stores, vector operations, and loop strides, not from PC layouts.
+
+The PRX now hooks the reserve deserializer only when the title ID/version match
+CUSA08661/02.11 and both the expected callsite bytes and function prologue match.
+After the original deserializer returns, it applies the rare-fur seed transformer
+only when the menu preference is enabled. Every reserve load is processed once
+after deserialization; an already-loaded reserve is not retroactively changed.
+The hook's memory validator checks that every traversed vector is readable and
+that the animal array is writable. The hook is not yet hardware-tested.
+
+## Seed generator confirmation
+
+RVA `0xD97B80` contains the same MSVC LCG step used by the fur-seed helper:
+multiply by `0x343FD`, add `0x269EC3`, then extract bits 16–30 from the
+updated state. The game converts that mantissa to a float; the helper uses the
+equivalent integer 15-bit roll for weighted table selection. This confirms the
+random-number step in the 02.11 executable. The weighted species/fur tables
+remain sourced from the MIT-licensed Waypoint scanner data, not extracted from
+the PS4 EBOOT itself.
