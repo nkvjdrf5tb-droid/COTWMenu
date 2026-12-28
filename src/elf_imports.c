@@ -30,10 +30,11 @@ static int checked_range(const elf_scan *s, uintptr_t address, size_t bytes)
 static uintptr_t resolve_vaddr(const elf_scan *s, uint64_t value)
 {
     uintptr_t p;
-    if (value < s->size) {
-        p = s->base + (uintptr_t)value;
-    } else if (value >= s->base && value < s->base + s->size) {
+    if (s->base <= UINTPTR_MAX - s->size &&
+        value >= s->base && value < s->base + s->size) {
         p = (uintptr_t)value;
+    } else if (value < s->size && s->base <= UINTPTR_MAX - (uintptr_t)value) {
+        p = s->base + (uintptr_t)value;
     } else {
         return 0;
     }
@@ -62,9 +63,8 @@ static void add_slot(elf_scan *s, uint64_t r_offset, uint64_t r_info,
         strcmp(name, s->name) != 0)
         return;
 
-    slot = s->base + (uintptr_t)r_offset;
-    if (r_offset >= s->size ||
-        !checked_range(s, slot, sizeof(uintptr_t)) ||
+    slot = resolve_vaddr(s, r_offset);
+    if (!slot || !checked_range(s, slot, sizeof(uintptr_t)) ||
         (slot & (sizeof(uintptr_t) - 1u)))
         return;
 
