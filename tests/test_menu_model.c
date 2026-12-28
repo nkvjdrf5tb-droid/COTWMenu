@@ -12,7 +12,7 @@ int main(void)
     assert(COTW_MENU_PAGE_COUNT == 5);
     page = cotw_menu_get_page(COTW_PAGE_ANIMALS);
     assert(page && page->entry_count == 7);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 1);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 0);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_SETTINGS, 1) == 1);
 
     assert(cotw_menu_input(&state, COTW_INPUT_MENU_TOGGLE) == 1);
@@ -21,7 +21,7 @@ int main(void)
     assert(state.selected == 1);
     /* Experimental Great One wolf toggle is opt-in. */
     assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 0);
+    assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 1);
 
     state.selected = 2;
     assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 0);
