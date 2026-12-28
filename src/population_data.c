@@ -135,8 +135,8 @@ size_t cotw_population_apply_rare_fur_checked(
                 const char *variant = 0;
                 uint32_t weight = 0, total = 0, replacement = 0;
                 uint32_t salt;
-                /* Preserve Great Ones and scripted animals: they use separate
-                 * appearance tables and must never receive a normal-fur seed. */
+                /* Preserve feature-modified and scripted records; their
+                 * appearance semantics are not mapped by the normal-fur tables. */
                 if (animals[a].feature_modifiers != 0u ||
                     animals[a].is_scripted != 0u)
                     continue;
