@@ -3,11 +3,17 @@
 
 #include <stdint.h>
 
-/* Candidate member offsets observed in v02.11 property-read code.
- * They are not a verified standalone object layout or live process address. */
-#define COTW_PROFILE_MONEY_OFFSET          0x0Cu
-#define COTW_PROFILE_SKILL_POINTS_OFFSET    0x18u
-#define COTW_PROFILE_EXPERIENCE_OFFSET      0xA0u
+/* Verified against the PlayerProfileData_22 ADF v4 root (type hash
+ * 0x94210B1F, size 0x1A5E0) and its matching v02.11 EBOOT dispatch case. */
+#define COTW_PROFILE_LEVEL_OFFSET           0x0Cu
+#define COTW_PROFILE_EXPERIENCE_OFFSET      0x10u
+#define COTW_PROFILE_SKILL_POINTS_OFFSET     0x14u
+#define COTW_PROFILE_PERK_POINTS_OFFSET      0x18u
+#define COTW_PROFILE_MONEY_OFFSET            0x9Cu
+#define COTW_PROFILE_WEAPON_LEVEL_OFFSET     0xA0u
+#define COTW_PROFILE_WEAPON_SCORE_OFFSET     0xB0u
+#define COTW_PROFILE_EQUIPMENT_UNLOCKED_OFFSET 0xC0u
+#define COTW_PROFILE_MIN_BYTES               0xA0u
 
 #define COTW_PROFILE_MONEY_TARGET            1000000u
 #define COTW_PROFILE_EXPERIENCE_TARGET       1000000u
