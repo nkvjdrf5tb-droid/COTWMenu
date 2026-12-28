@@ -2,10 +2,11 @@ OO_PS4_TOOLCHAIN ?= /path/to/PS4Toolchain
 GOLDHEN_SDK ?= ./vendor/GoldHEN_Plugins_SDK
 CC := clang
 LD := ld.lld
+LLC ?= llc
 
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
           -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include \
-          -I$(GOLDHEN_SDK)/include -Isrc
+          -I$(GOLDHEN_SDK)/include -Ibuild -Isrc
 LDFLAGS := -m elf_x86_64 -pie --script $(OO_PS4_TOOLCHAIN)/link.x \
            -e _init --eh-frame-hdr -L$(OO_PS4_TOOLCHAIN)/lib \
            -L$(GOLDHEN_SDK) -lSceLibcInternal -lGoldHEN_Hook \
