@@ -60,7 +60,7 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
                            volatile uint64_t *completion_marker,
                            uint32_t *dcb, uint32_t *out_size)
 {
-    uint64_t table_address, shader_address;
+    uint64_t table_address, shader_address, target_bytes;
     uint32_t *p;
     if (!valid_target(target) || !palette || !pixels || !table ||
         !shader || !completion_marker || !dcb || !out_size)
@@ -79,6 +79,8 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     table[139] = (VOV_W / 16u) | ((VOV_MAX_H / 16u) << 8) |
                  (OVL_ALPHA << 16) | (2u << 24);
 
+    target_bytes = (uint64_t)target->width *
+                   ((target->height + 15u) & ~15u) * 4u;
     table_address = (uint64_t)(uintptr_t)table;
     shader_address = (uint64_t)(uintptr_t)shader;
     p = dcb;
@@ -93,8 +95,7 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
 
     *p++ = PKT3(0x58, 6, 0);
     *p++ = 0x82003FC0u;
-    *p++ = (target->width *
-            ((target->height + 15u) & ~15u) * 4u) >> 8;
+    *p++ = (uint32_t)(target_bytes >> 8);
     *p++ = 0;
     *p++ = (uint32_t)(target->base_address >> 8);
     *p++ = (uint32_t)(target->base_address >> 40);
