@@ -42,6 +42,7 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
         if (hook_rc != 7 && gpu_rc == 0) {
             cotw_gnm_hook_remove();
             cotw_overlay_gpu_shutdown();
+            cotw_pad_worker_stop();
         }
     }
     final_printf("pad=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4); open chord R1 + Square\n",
