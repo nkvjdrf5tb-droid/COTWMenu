@@ -41,7 +41,7 @@ disabled and excluded from the SPRX: we have not confirmed on hardware that this
 deserialized object is the retained live population manager data consumed by the
 spawn system, nor that changing the seed at this point changes the spawned animal.
 
-The transformer changes only ordinary animals with zero feature modifiers and no scripted flag. It leaves rare variants unchanged and is applied only when the user enables “Rare fur on reserve load”. It runs after a reserve has been deserialized; it does not retroactively change animals in a reserve that was already loaded before the toggle was enabled.
+The transformer changes only ordinary records with zero feature modifiers and no scripted flag. It leaves rare variants unchanged and runs only when the user enables “Rare fur on reserve load”. It edits the expanded save-data object after deserialization, before the game proceeds with reserve loading; it does not edit live actors and does not retroactively change a reserve that was already loaded before the toggle was enabled.
 
 ## Implementation constraints
 
