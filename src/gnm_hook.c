@@ -344,7 +344,9 @@ int cotw_gnm_hook_install(void)
     int32_t module_result = 0;
     void *gnm_export = 0;
 
-    if (g_hook_installed) return 0;
+    if (g_hook_installed)
+        return 1 | (g_pad_slot_count ? 2 : 0) |
+               (g_video_slot_count ? 4 : 0);
     memset(&info, 0, sizeof(info));
     if (sys_sdk_proc_info(&info) != 0 ||
         strcmp(info.titleid, COTW_TARGET_TITLE_ID) != 0 ||
