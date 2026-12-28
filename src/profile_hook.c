@@ -14,9 +14,9 @@
 #define COTW_TARGET_VERSION "02.11"
 #define COTW_PROFILE_COPY_RVA       0x0011900A0u
 #define COTW_PROFILE_CALLSITE_RVA   0x00109DA7Fu
+#define COTW_PROFILE_DISPATCH_RVA   0x001099459u
 #define COTW_PATCH_BYTES 14u
 #define COTW_TRAMPOLINE_BYTES 0x4000u
-#define COTW_PROFILE_MIN_BYTES 0xA4u
 #define COTW_PROT_READ  0x01
 #define COTW_PROT_WRITE 0x02
 #define COTW_PROT_EXEC  0x04
@@ -28,6 +28,11 @@ typedef void (*profile_copy_fn)(void *, const void *);
 static const uint8_t g_expected_prologue[COTW_PATCH_BYTES] = {
     0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41,
     0x56, 0x41, 0x55, 0x41, 0x54, 0x53, 0x50
+};
+
+static const uint8_t g_expected_type_dispatch[13] = {
+    0x41, 0x81, 0xFE, 0x1F, 0x0B, 0x21, 0x94,
+    0x0F, 0x84, 0x19, 0x46, 0x00, 0x00
 };
 
 static const uint8_t g_expected_callsite[20] = {
@@ -139,7 +144,7 @@ static void profile_copy_hook(void *out, const void *in)
 int cotw_profile_hook_install(void)
 {
     struct proc_info info;
-    uintptr_t target, callsite;
+    uintptr_t target, callsite, dispatch;
     uint8_t trampoline_code[COTW_PATCH_BYTES + 14u];
     uint8_t jump[COTW_PATCH_BYTES];
     void *trampoline = 0;
@@ -156,19 +161,25 @@ int cotw_profile_hook_install(void)
         return -1;
 
     if (info.base_address > UINTPTR_MAX - COTW_PROFILE_COPY_RVA ||
-        info.base_address > UINTPTR_MAX - COTW_PROFILE_CALLSITE_RVA)
+        info.base_address > UINTPTR_MAX - COTW_PROFILE_CALLSITE_RVA ||
+        info.base_address > UINTPTR_MAX - COTW_PROFILE_DISPATCH_RVA)
         return -2;
     target = (uintptr_t)info.base_address + COTW_PROFILE_COPY_RVA;
     callsite = (uintptr_t)info.base_address + COTW_PROFILE_CALLSITE_RVA;
+    dispatch = (uintptr_t)info.base_address + COTW_PROFILE_DISPATCH_RVA;
 
     if (!range_has_protection((void *)target, sizeof(g_expected_prologue),
                               COTW_PROT_READ | COTW_PROT_EXEC) ||
         !range_has_protection((void *)callsite, sizeof(g_expected_callsite),
                               COTW_PROT_READ | COTW_PROT_EXEC) ||
+        !range_has_protection((void *)dispatch, sizeof(g_expected_type_dispatch),
+                              COTW_PROT_READ | COTW_PROT_EXEC) ||
         memcmp((const void *)target, g_expected_prologue,
                sizeof(g_expected_prologue)) != 0 ||
         memcmp((const void *)callsite, g_expected_callsite,
-               sizeof(g_expected_callsite)) != 0)
+               sizeof(g_expected_callsite)) != 0 ||
+        memcmp((const void *)dispatch, g_expected_type_dispatch,
+               sizeof(g_expected_type_dispatch)) != 0)
         return -3;
 
     mmap_result = sceKernelMmap(0, COTW_TRAMPOLINE_BYTES,
