@@ -32,6 +32,9 @@ build/pad_worker.o: src/pad_worker.c src/pad_worker.h src/pad_input.h src/menu_m
 build/vov.o: src/vov.c src/vov.h src/vov_fonts.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
+build/menu_view.o: src/menu_view.c src/menu_view.h src/menu_model.h src/vov.h | build
+	$(CC) $(CFLAGS) -o $@ $<
+
 build/pm4_scan.o: src/pm4_scan.c src/pm4_scan.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
@@ -44,7 +47,7 @@ build/elf_imports.o: src/elf_imports.c src/elf_imports.h | build
 build/gnm_hook.o: src/gnm_hook.c src/gnm_hook.h src/elf_imports.h src/pm4_runtime.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-build/COTWMenu.elf: build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/pm4_scan.o build/pm4_runtime.o build/elf_imports.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
+build/COTWMenu.elf: build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/menu_view.o build/pm4_scan.o build/pm4_runtime.o build/elf_imports.o build/gnm_hook.o $(GOLDHEN_SDK)/build/crtprx.o $(GOLDHEN_SDK)/libGoldHEN_Hook.a
 	$(LD) $(GOLDHEN_SDK)/build/crtprx.o build/main.o build/menu_model.o build/pad_input.o build/pad_worker.o build/vov.o build/pm4_scan.o build/pm4_runtime.o build/elf_imports.o build/gnm_hook.o -o $@ $(LDFLAGS)
 
 build/COTWMenu.sprx: build/COTWMenu.elf
