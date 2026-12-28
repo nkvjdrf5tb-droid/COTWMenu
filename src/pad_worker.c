@@ -4,11 +4,8 @@
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
 #include "pad_worker.h"
-#include "menu_model.h"
 #include "pad_input.h"
 
-/* The worker observes the game's existing pad handle; it does not claim a
- * second controller port or detour the game's input functions. */
 typedef int32_t (*get_user_fn)(int32_t *);
 typedef int32_t (*get_pad_handle_fn)(int32_t, uint32_t, uint32_t);
 typedef int32_t (*read_pad_fn)(int32_t, OrbisPadData *);
@@ -17,37 +14,46 @@ static get_user_fn p_get_foreground_user;
 static get_user_fn p_get_initial_user;
 static get_pad_handle_fn p_get_pad_handle;
 static read_pad_fn p_read_pad_state;
+static int32_t g_user_module = -1;
+static int32_t g_pad_module = -1;
 
 static OrbisPthread g_pad_thread;
+static OrbisPthreadMutex g_menu_mutex;
 static volatile int g_pad_run;
-static volatile int g_pad_done = 1;
 static int g_pad_thread_started;
+static int g_menu_mutex_ready;
 static cotw_menu_state g_pad_menu;
 static uint32_t g_previous_buttons;
 
 static int resolve_pad_api(void)
 {
     int32_t result = 0;
-    int32_t user_module, pad_module;
 
-    user_module = (int32_t)sceKernelLoadStartModule(
-        "libSceUserService.sprx", 0, 0, 0, 0, &result);
-    if (user_module < 0) return -1;
+    if (g_user_module < 0) {
+        g_user_module = (int32_t)sceKernelLoadStartModule(
+            "libSceUserService.sprx", 0, 0, 0, 0, &result);
+        if (g_user_module < 0) return -1;
+    }
+    if (g_pad_module < 0) {
+        g_pad_module = (int32_t)sceKernelLoadStartModule(
+            "libScePad.sprx", 0, 0, 0, 0, &result);
+        if (g_pad_module < 0) return -2;
+    }
 
-    pad_module = (int32_t)sceKernelLoadStartModule(
-        "libScePad.sprx", 0, 0, 0, 0, &result);
-    if (pad_module < 0) return -2;
-
-    if (sceKernelDlsym(user_module, "sceUserServiceGetForegroundUser",
+    if (!p_get_foreground_user &&
+        sceKernelDlsym(g_user_module, "sceUserServiceGetForegroundUser",
                        (void **)&p_get_foreground_user) < 0)
         p_get_foreground_user = 0;
-    if (sceKernelDlsym(user_module, "sceUserServiceGetInitialUser",
+    if (!p_get_initial_user &&
+        sceKernelDlsym(g_user_module, "sceUserServiceGetInitialUser",
                        (void **)&p_get_initial_user) < 0)
         p_get_initial_user = 0;
-    if (sceKernelDlsym(pad_module, "scePadGetHandle",
+    if (!p_get_pad_handle &&
+        sceKernelDlsym(g_pad_module, "scePadGetHandle",
                        (void **)&p_get_pad_handle) < 0)
         p_get_pad_handle = 0;
-    if (sceKernelDlsym(pad_module, "scePadReadState",
+    if (!p_read_pad_state &&
+        sceKernelDlsym(g_pad_module, "scePadReadState",
                        (void **)&p_read_pad_state) < 0)
         p_read_pad_state = 0;
 
@@ -76,11 +82,12 @@ static void *pad_worker_main(void *arg)
     uint64_t next_resolve = 0;
     (void)arg;
 
-    /* Let the game initialize UserService and open its own controller first. */
-    for (unsigned waited = 0; waited < 10000 && g_pad_run; waited += 100)
+    /* Give the game time to initialize UserService and open its own pad. */
+    for (unsigned waited = 0; waited < 10000 &&
+         __atomic_load_n(&g_pad_run, __ATOMIC_ACQUIRE); waited += 100)
         sceKernelUsleep(100000);
 
-    while (g_pad_run) {
+    while (__atomic_load_n(&g_pad_run, __ATOMIC_ACQUIRE)) {
         uint64_t now = sceKernelGetProcessTime();
 
         if ((!p_get_pad_handle || !p_read_pad_state ||
@@ -96,10 +103,12 @@ static void *pad_worker_main(void *arg)
             if (p_read_pad_state(pad_handle, &data) == 0 && data.connected) {
                 cotw_input input;
                 read_failures = 0;
+                (void)scePthreadMutexLock(&g_menu_mutex);
                 input = cotw_pad_translate(&data, &g_previous_buttons,
                                            g_pad_menu.visible);
                 if (input != COTW_INPUT_NONE)
                     (void)cotw_menu_input(&g_pad_menu, input);
+                (void)scePthreadMutexUnlock(&g_menu_mutex);
             } else if (++read_failures > 375) {
                 pad_handle = -1;
                 read_failures = 0;
@@ -110,7 +119,6 @@ static void *pad_worker_main(void *arg)
         sceKernelUsleep(8000);
     }
 
-    g_pad_done = 1;
     scePthreadExit(0);
     return 0;
 }
@@ -120,26 +128,42 @@ int cotw_pad_worker_start(void)
     int rc;
     if (g_pad_thread_started) return 0;
 
+    if (!g_menu_mutex_ready) {
+        rc = scePthreadMutexInit(&g_menu_mutex, 0, "COTWMenuState");
+        if (rc != 0) return rc;
+        g_menu_mutex_ready = 1;
+    }
+
     cotw_menu_init(&g_pad_menu);
     g_previous_buttons = 0;
-    g_pad_done = 0;
-    g_pad_run = 1;
+    __atomic_store_n(&g_pad_run, 1, __ATOMIC_RELEASE);
 
     rc = scePthreadCreate(&g_pad_thread, 0, pad_worker_main, 0, "COTWMenuPad");
     if (rc != 0) {
-        g_pad_run = 0;
-        g_pad_done = 1;
+        __atomic_store_n(&g_pad_run, 0, __ATOMIC_RELEASE);
         return rc;
     }
     g_pad_thread_started = 1;
     return 0;
 }
 
+int cotw_pad_worker_snapshot(cotw_menu_state *out_state)
+{
+    if (!out_state || !g_menu_mutex_ready) return -1;
+    (void)scePthreadMutexLock(&g_menu_mutex);
+    *out_state = g_pad_menu;
+    (void)scePthreadMutexUnlock(&g_menu_mutex);
+    return 0;
+}
+
 void cotw_pad_worker_stop(void)
 {
     if (!g_pad_thread_started) return;
-    g_pad_run = 0;
+    __atomic_store_n(&g_pad_run, 0, __ATOMIC_RELEASE);
     (void)scePthreadJoin(g_pad_thread, 0);
     g_pad_thread_started = 0;
-    g_pad_done = 1;
+    if (g_menu_mutex_ready) {
+        (void)scePthreadMutexDestroy(&g_menu_mutex);
+        g_menu_mutex_ready = 0;
+    }
 }
