@@ -13,6 +13,8 @@ The repository now contains a real GoldHEN PRX entry point and a remote PS4 cros
 
 The build is intentionally not labelled as a finished menu. Next engineering work is to establish a safe PS4 rendering/input path, then add the overlay and only later game-version-specific hooks.
 
+The current CI workflow uses the repository Makefile and links the GoldHEN PRX startup object directly.
+
 ## Build
 
 GitHub Actions builds the SPRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. See the Actions artifacts for the output.
