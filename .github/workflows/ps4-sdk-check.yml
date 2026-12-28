@@ -48,9 +48,10 @@ jobs:
             -isystem "$OO_PS4_TOOLCHAIN/include" \
             -I"$RUNNER_TEMP/GoldHEN_Plugins_SDK/include" \
             src/main.c -o build/main.o
+          # Force extraction of the SDK's crtprx.o startup entry from the archive.
           ld.lld build/main.o "$RUNNER_TEMP/GoldHEN_Plugins_SDK/libGoldHEN_Hook.a" \
             -o build/COTWMenu.elf -m elf_x86_64 -pie \
-            --script "$OO_PS4_TOOLCHAIN/link.x" -e _init --eh-frame-hdr \
+            --script "$OO_PS4_TOOLCHAIN/link.x" -u _init -e _init --eh-frame-hdr \
             -L"$OO_PS4_TOOLCHAIN/lib" -lSceLibcInternal -lkernel -lSceSysmodule
           "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" \
             -in=build/COTWMenu.elf -out=build/COTWMenu.sprx \
