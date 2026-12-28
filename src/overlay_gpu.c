@@ -96,8 +96,10 @@ int cotw_overlay_gpu_prepare(const cotw_pm4_target *target,
 
     if (!cotw_overlay_build_dcb(target, palette, pixels,
                                 (uint32_t *)table, (const uint32_t *)shader,
-                                marker, (uint32_t *)dcb, &size))
+                                marker, (uint32_t *)dcb, &size)) {
+        __atomic_store_n(&g_overlay_slot_used[slot], 0, __ATOMIC_RELEASE);
         return 0;
+    }
 
     *marker = 0;
     __atomic_store_n(&g_overlay_slot_used[slot], 1, __ATOMIC_RELEASE);
