@@ -13,15 +13,15 @@
 - Flip-tail parser and tested submit-array splice helper. The game's final flip packet is moved after the overlay DCB; original game DCB bytes are not modified.
 - R1 + Square menu toggle and controller navigation. When the pad import hook is available, menu controls are consumed before the game receives that pad sample.
 - Fur seed calculation, 127-species/gender probability lookup, and deterministic rare-seed generation from a separate MIT-licensed vendor-scanner reverse-engineering project; compatibility with PS4 v02.11 is not yet confirmed.
-- A bounds-checked population-vector transformer that preserves special/scripted animals; host tests exercise its seed changes without touching game memory.
+- A bounds-checked population-vector transformer that preserves feature-modified/scripted animals, wired to the v02.11 reserve-copy hook and gated by the in-menu Rare Fur toggle.
 - Host regression tests for the menu model, controller input, VOV renderer, PM4 scanner/flip-tail parser, ELF relocations, overlay DCB builder, DCB splice helper, fur tables, and population transformer.
 
 ## Not yet verified
 - The GPU compositor, PM4 descriptors, cache behavior, scanout matching, and flip-tail splice have not yet been validated on a real PS4 running CUSA08661 v02.11.
 - The pad and VideoOut import hooks have not yet been confirmed against the live game's loaded modules.
 - No live player, weapon, money, XP, spawn, or Great One action bindings have been verified. The reserve deserializer and animal population structure offsets are the exception and are documented in the EBOOT research note.
-- Rare-fur preference is currently local menu state only. The fur lookup and population transformer are not connected to a live reserve pointer. Candidate reserve/population type-dispatch paths were identified in the EBOOT. Disassembly now confirms the runtime reserve/population/group/animal sizes and field offsets (0x50/0xA0/0x50/0x20); the rare-fur reserve-copy hook is version- and signature-gated, and still needs PS4 hardware validation. The population hook is deliberately disabled and excluded from the SPRX.
+- Rare-fur is wired to a version- and signature-gated reserve-copy hook at RVA 0x00118F790. The exact reserve/population/group/animal sizes and offsets are cross-checked against the v02.11 EBOOT (0x50/0xA0/0x50/0x20). The hook applies generated rare seeds only when the menu toggle is enabled, but its runtime behavior and fur-table compatibility still need PS4 hardware validation.
 - Spawn, Great One, money, XP, and weapon-unlock actions remain disabled.
 
 ## Safety and version rule
-Do not call the menu hardware-working until the full overlay has been validated on the target PS4. Do not write to game memory or enable game-changing actions until the relevant structures and addresses are verified against CUSA08661 v02.11. Never reuse offsets from older game versions.
+Do not call the menu hardware-working until the full overlay and reserve hook have been validated on the target PS4. The only game-data write currently enabled is the guarded rare-fur seed update, and it is limited to the exact CUSA08661 v02.11 copy path; all other gameplay actions remain disabled. Never reuse offsets from older game versions.
