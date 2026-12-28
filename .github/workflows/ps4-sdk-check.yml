@@ -2,7 +2,7 @@ name: COTWMenu PS4 build
 
 on:
   push:
-    branches: [main]
+    branches: [main, menu-foundation]
     paths:
       - '.github/workflows/**'
       - 'README.md'
