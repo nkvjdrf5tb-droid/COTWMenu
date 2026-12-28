@@ -1,4 +1,4 @@
-name: PS4 SDK build check
+name: COTWMenu PS4 build
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  goldhen-sdk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout COTWMenu
@@ -40,9 +40,26 @@ jobs:
           make
           test -s libGoldHEN_Hook.a
 
-      - name: Save SDK build artifact
+      - name: Build COTWMenu SPRX
+        run: |
+          mkdir -p build
+          clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
+            -isysroot "$OO_PS4_TOOLCHAIN" \
+            -isystem "$OO_PS4_TOOLCHAIN/include" \
+            -I"$RUNNER_TEMP/GoldHEN_Plugins_SDK/include" \
+            src/main.c -o build/main.o
+          ld.lld build/main.o "$RUNNER_TEMP/GoldHEN_Plugins_SDK/libGoldHEN_Hook.a" \
+            -o build/COTWMenu.elf -m elf_x86_64 -pie \
+            --script "$OO_PS4_TOOLCHAIN/link.x" -e _init --eh-frame-hdr \
+            -L"$OO_PS4_TOOLCHAIN/lib" -lSceLibcInternal -lkernel -lSceSysmodule
+          "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" \
+            -in=build/COTWMenu.elf -out=build/COTWMenu.sprx \
+            --lib=COTWMenu.sprx --paid 0x3800000000000011
+          test -s build/COTWMenu.sprx
+
+      - name: Upload COTWMenu build
         uses: actions/upload-artifact@v4
         with:
-          name: goldhen-hook-sdk-library
-          path: ${{ runner.temp }}/GoldHEN_Plugins_SDK/libGoldHEN_Hook.a
+          name: COTWMenu-sprx-test
+          path: build/COTWMenu.sprx
           if-no-files-found: error
