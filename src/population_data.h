@@ -59,7 +59,12 @@ typedef struct cotw_population_reserve_runtime {
     uint8_t reserved_4e[2];
 } cotw_population_reserve_runtime;
 
-/* Changes common fur seeds to rare variants; leaves existing rare variants intact. */
+/* Runtime layouts are research-only until verified against the exact 02.11 EBOOT.
+ * Do not call these mutators on live game memory before that validation. */
 size_t cotw_population_apply_rare_fur(cotw_population_reserve_runtime *reserve);
+size_t cotw_population_apply_great_one_fur(
+    cotw_population_reserve_runtime *reserve, uint32_t species_hash,
+    uint8_t gender, const char *variant, uint32_t start_seed,
+    uint32_t max_attempts);
 
 #endif
