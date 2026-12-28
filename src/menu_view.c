@@ -15,7 +15,8 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
         return 0;
 
     memset(out_view, 0, sizeof(*out_view));
-    (void)snprintf(out_view->title, sizeof(out_view->title), "COTW MENU");
+    (void)snprintf(out_view->title, sizeof(out_view->title), "THE HUNTER");
+    (void)snprintf(out_view->section, sizeof(out_view->section), "%s", page->title);
     out_view->full_screen = 1;
     (void)snprintf(out_view->section, sizeof(out_view->section), "%s", page->title);
     (void)snprintf(out_view->status, sizeof(out_view->status), "R1 + SQUARE CLOSE");
@@ -30,18 +31,23 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
         if (entry->kind == COTW_ENTRY_TOGGLE) {
             row->kind = VOV_TOGGLE;
             row->on = cotw_menu_get_toggle(state, state->page, (uint8_t)i);
-            row->tag = VOV_TAG_READY;
+            row->tag = row->on ? VOV_TAG_ACTIVE : VOV_TAG_READY;
         } else {
             row->kind = VOV_TEXT;
-            (void)snprintf(row->value, sizeof(row->value), "%s",
-                           entry->available ? "READY" : "LOCKED");
-            row->tag = entry->available ? VOV_TAG_READY : VOV_TAG_INERT;
+            if (entry->kind == COTW_ENTRY_ACTION) {
+                (void)snprintf(row->value, sizeof(row->value), "%s",
+                               entry->available ? "READY" : "LOCKED");
+                row->tag = entry->available ? VOV_TAG_READY : VOV_TAG_INERT;
+            } else {
+                (void)snprintf(row->value, sizeof(row->value), "INFO");
+                row->tag = VOV_TAG_LIMITED;
+            }
         }
     }
 
     (void)snprintf(out_view->note, sizeof(out_view->note),
-                   "GAME BINDINGS UNVERIFIED");
+                   "GAME ACTIONS LOCKED UNTIL VERIFIED");
     (void)snprintf(out_view->hints, sizeof(out_view->hints),
-                   "UP/DOWN SELECT   X APPLY   O CLOSE");
+                   "UP/DOWN SELECT | LEFT/RIGHT CHANGE");
     return 1;
 }
