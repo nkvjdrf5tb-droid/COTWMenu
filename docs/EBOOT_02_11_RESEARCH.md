@@ -55,3 +55,31 @@ path, identify a specific animal's live object, or establish how
 
 Do not reuse offsets from older game versions. These observations alone do not
 authorize game-memory writes or save-file rewrites.
+
+## Exported population ADF validation
+
+The 23 user-exported population files were inspected read-only. Each begins with a
+5-byte serialization prefix followed by an uncompressed ADF image (magic
+` FDA`); this is not the zlib-wrapped `SAVE/COMP` container used by other save
+files. The ADF root in populated reserves is
+`AnimalPopulationReserveData_9`. Its fields include `Populations`,
+`ReserveSeed`, and `AtypicalsCooldownTime`.
+
+The decoded nested schema is:
+- `AnimalPopulationData_8`: `NameHashId`, `Groups`, `InitialTotalScore`,
+  `InitialNumAnimals`, `Revision`, and related repopulation fields.
+- `AnimalGroupData_5`: `SpawnAreadId`, `NeedZonePathGuids`, `Animals`,
+  and `Id`.
+- `AnimalData_5` (32 bytes): `Gender` at +0, `Weight` at +4,
+  `Score` at +8, `FeatureModifiers` at +12, `IsScripted` at +13,
+  `VisualVariationSeed` at +16, `Id` at +20, and `MapPosition` at +24.
+  `VisualVariationSeed` is a 32-bit unsigned value.
+
+Populated exports decoded successfully for indices 0, 1, 3, 6, 12, 18, and 19;
+the remaining exported files contain zero population entries. The populated
+files contain 22,960 serialized animal records in total. This confirms the
+save-field layout and provides real reserve data for future analysis; it does
+not establish the seed-to-fur mapping or prove that changing a seed alone
+produces a selected fur. The current `AnimalData_5` schema has no explicit
+`IsGreatOne` field, so Great One state must not be inferred from that flag
+being absent or from a visual seed guess.
