@@ -93,7 +93,10 @@ jobs:
           test -s build/COTWMenu.sprx
           python3 - <<'PY'
           from pathlib import Path
+          import base64
+          import hashlib
           import struct
+
           p = Path("build/COTWMenu.sprx")
           b = p.read_bytes()
           elf = Path("build/COTWMenu.elf").read_bytes()
@@ -101,13 +104,87 @@ jobs:
           assert len(b) > len(elf), "primary SPRX is missing the create-fself wrapper"
           assert b != elf, "primary SPRX is raw ELF; GoldHEN requires create-fself output"
           assert Path("build/COTWMenu.oelf").read_bytes() == b, "installed SPRX must match create-fself output"
+
+          # Parse the PS4 program headers and its SCE dynamic-link metadata.
+          phoff = struct.unpack_from("<Q", b, 32)[0]
+          phentsize, phnum = struct.unpack_from("<HH", b, 54)
+          dynamic = None
+          dynlib = None
+          module_param = None
+          for i in range(phnum):
+              ph = struct.unpack_from("<IIQQQQQQ", b, phoff + i * phentsize)
+              p_type, p_offset, p_filesz = ph[0], ph[2], ph[5]
+              if p_type == 2:
+                  dynamic = b[p_offset:p_offset + p_filesz]
+              elif p_type == 0x61000000:
+                  dynlib = b[p_offset:p_offset + p_filesz]
+              elif p_type == 0x61000002:
+                  module_param = b[p_offset:p_offset + p_filesz]
+          assert dynamic is not None and dynlib is not None, "missing PT_DYNAMIC or PT_SCE_DYNLIBDATA"
+          assert module_param is not None and len(module_param) == 0x18, "invalid PS4 module parameter segment"
+          assert struct.unpack_from("<Q", module_param, 0)[0] == 0x18, "invalid module parameter size"
+          assert struct.unpack_from("<Q", module_param, 8)[0] == 0x13C13F4BF, "invalid module parameter magic"
+
+          tags = {}
+          needed = []
+          for off in range(0, len(dynamic), 16):
+              tag, value = struct.unpack_from("<QQ", dynamic, off)
+              if tag == 0:
+                  break
+              tags.setdefault(tag, []).append(value)
+              if tag == 1:
+                  needed.append(value)
+
+          # DT_SCE_STRTAB and DT_NEEDED offsets refer to the PT_SCE_DYNLIBDATA
+          # string table, not the ordinary ELF .dynstr section.
+          strtab = tags[0x61000035][0]
+          def cstring(offset):
+              end = dynlib.find(b"\\0", offset)
+              assert end >= 0, f"unterminated SCE string at {offset:#x}"
+              return dynlib[offset:end].decode("ascii")
+
+          needed_names = [cstring(strtab + value) for value in needed]
+          assert {"libkernel.prx", "libSceLibcInternal.prx", "libSceSysmodule.prx"}.issubset(set(needed_names)), f"unexpected PS4 dependencies: {needed_names}"
+          assert len(tags.get(0x61000015, [])) == len(needed), "DT_SCE_IMPORT_LIB count does not match DT_NEEDED"
+          assert len(tags.get(0x61000019, [])) == len(needed), "DT_SCE_IMPORT_LIB_ATTR count does not match DT_NEEDED"
+          assert 0x61000013 in tags and 0x6100000D in tags, "missing SCE export library/module metadata"
+
+          # GoldHEN resolves these callbacks through the PS4 export NID table.
+          # Verify the NIDs and their actual symbol-table entries rather than
+          # relying on Linux readelf's ordinary .dynsym interpretation.
+          symtab = tags[0x61000039][0]
+          symsz = tags[0x6100003F][0]
+          assert symsz % 0x18 == 0, "invalid SCE symbol table size"
+          symbol_count = symsz // 0x18
+          hashoff = tags[0x61000025][0]
+          hashsz = tags[0x6100003D][0]
+          nbucket, nchain = struct.unpack_from("<II", dynlib, hashoff)
+          assert nchain == symbol_count, "SCE hash/symbol table count mismatch"
+          assert hashsz == 8 + 4 * (nbucket + nchain), "SCE hash table size mismatch"
+
+          suffix = bytes.fromhex("518D64A635DED8C1E6B039B1C3E55230")
+          expected_exports = ("plugin_load", "plugin_unload", "g_pluginName")
+          found = set()
+          for i in range(symbol_count):
+              name_off, info, other, shndx, value, size = struct.unpack_from("<IBBHQQ", dynlib, symtab + i * 0x18)
+              if shndx == 0 or value == 0 or (info >> 4) not in (1, 2):
+                  continue
+              end = dynlib.find(b"\\0", strtab + name_off)
+              assert end >= 0, "unterminated export NID"
+              nid = dynlib[strtab + name_off:end].decode("ascii")
+              for symbol in expected_exports:
+                  digest = hashlib.sha1(symbol.encode("ascii") + suffix).digest()[:8]
+                  encoded = base64.b64encode(digest[::-1]).decode("ascii").rstrip("=").replace("/", "-")
+                  if nid == encoded + "#A#A":
+                      found.add(symbol)
+          assert found == set(expected_exports), f"missing GoldHEN callbacks in SCE exports: {set(expected_exports) - found}"
+
           source = Path("src/gnm_hook.c").read_text()
           expected = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
           assert all(value in source for value in expected), "v02.11 image-relative import offsets missing"
           stale = ("0x2b36738u", "0x2b35368u", "0x2b35f60u")
           assert not any(value in source for value in stale), "raw file offsets incorrectly used as image RVAs"
           PY
-          readelf --dyn-syms build/COTWMenu.sprx | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(plugin_load|plugin_unload|g_pluginName)'
 
       - name: Upload COTWMenu full-screen test build
         uses: actions/upload-artifact@v4
