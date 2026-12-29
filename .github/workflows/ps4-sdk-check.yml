@@ -96,7 +96,7 @@ jobs:
           import struct
           p = Path("build/COTWMenu.sprx")
           b = p.read_bytes()
-          assert b[:4] == b"\\x7fELF", "output is not ELF"
+          assert b[:4] == bytes.fromhex("7f454c46"), "output is not ELF"
           assert struct.unpack_from("<H", b, 16)[0] == 0xfe18, "unexpected PS4 module type"
           source = Path("src/gnm_hook.c").read_text()
           expected = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
