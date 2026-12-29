@@ -234,6 +234,7 @@ void cotw_pad_worker_process(OrbisPadData *data)
     if (input != COTW_INPUT_NONE)
         (void)cotw_menu_input(&g_pad_menu, input);
     int menu_visible = g_pad_menu.visible;
+    __atomic_store_n(&g_menu_visible, menu_visible, __ATOMIC_RELEASE);
     (void)scePthreadMutexUnlock(&g_menu_mutex);
     if (input == COTW_INPUT_MENU_TOGGLE)
         write_input_marker("game_pad_hook", data->buttons, menu_visible);
