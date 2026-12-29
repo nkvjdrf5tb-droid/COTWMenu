@@ -310,11 +310,10 @@ static int32_t gnm_submit_flip_hook(
 
     /* Count each validated gate separately so a missing frame can be traced
      * without guessing whether command scanning or scanout matching failed. */
-    /* This entry point is already SubmitAndFlip; flip_mode selects the
-     * synchronization policy, not whether the call is a flip. The validated
-     * VideoOut buffer match and final PrepareFlip packet below are the actual
-     * safety gates, so scanning only mode 1 silently skips other valid flips. */
-    if (original && dcb_addresses && dcb_sizes &&
+    /* Restrict PM4 inspection to the known flip mode. Scanning other
+     * synchronization modes adds work to ordinary submits and can stall the
+     * game's render thread. Unmatched modes are forwarded untouched. */
+    if (original && flip_mode == 1u && dcb_addresses && dcb_sizes &&
         ((ccb_addresses == 0) == (ccb_sizes == 0)) &&
         count > 0u && count <= 16u) {
         scan_ok = cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan);
