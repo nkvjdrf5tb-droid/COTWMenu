@@ -2,7 +2,7 @@ name: COTWMenu PS4 build
 
 on:
   push:
-    branches: [main, menu-foundation, fix/prx-output-self]
+    branches: [main, menu-foundation, fix/prx-output-self, fix/fullscreen-self-output]
     paths:
       - '.github/workflows/**'
       - 'README.md'
@@ -90,20 +90,22 @@ jobs:
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.elf
-          test -s build/COTWMenu.sprx
+          test -s build/COTWMenu.oelf
+          test -s build/COTWMenu.prx
           python3 - <<'PY'
           from pathlib import Path
           import base64
           import hashlib
           import struct
 
-          p = Path("build/COTWMenu.sprx")
+          p = Path("build/COTWMenu.oelf")
           b = p.read_bytes()
           elf = Path("build/COTWMenu.elf").read_bytes()
-          assert b[:4] == bytes.fromhex("7f454c46"), "primary SPRX is not an ELF-based PS4 module"
-          assert len(b) > len(elf), "primary SPRX is missing the create-fself wrapper"
-          assert b != elf, "primary SPRX is raw ELF; GoldHEN requires create-fself output"
-          assert Path("build/COTWMenu.oelf").read_bytes() == b, "installed SPRX must match create-fself output"
+          prx = Path("build/COTWMenu.prx").read_bytes()
+          assert prx[:4] == bytes.fromhex("4f153d1d"), "final PRX is not a PS4 SELF"
+          assert b[:4] == bytes.fromhex("7f454c46"), "create-fself OELF is not ELF-based"
+          assert len(b) > len(elf), "OELF is missing the create-fself wrapper"
+          assert b != elf, "OELF is raw ELF; GoldHEN requires create-fself output"
 
           # Parse the PS4 program headers and its SCE dynamic-link metadata.
           phoff = struct.unpack_from("<Q", b, 32)[0]
@@ -189,6 +191,6 @@ jobs:
       - name: Upload COTWMenu full-screen PRX
         uses: actions/upload-artifact@v4
         with:
-          name: COTWMenu-sprx-fullscreen
-          path: build/COTWMenu.sprx
+          name: COTWMenu-prx-fullscreen
+          path: build/COTWMenu.prx
           if-no-files-found: error
