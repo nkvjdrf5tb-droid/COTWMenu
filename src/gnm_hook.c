@@ -40,12 +40,18 @@ typedef int32_t (*gnm_submit_flip_fn)(
     uint32_t, uint32_t, uint32_t, int64_t);
 typedef int32_t (*gnm_submit_fn)(
     uint32_t, void **, uint32_t *, void **, uint32_t *);
+typedef int32_t (*gnm_workload_submit_fn)(
+    uint64_t, uint32_t, void **, uint32_t *, void **, uint32_t *);
 
 static uintptr_t *g_slots[COTW_MAX_GNM_IMPORTS];
 static uintptr_t *g_plain_slots[COTW_MAX_GNM_IMPORTS];
 static uintptr_t g_plain_originals[COTW_MAX_GNM_IMPORTS];
 static size_t g_plain_slot_count;
+static uintptr_t *g_workload_slots[COTW_MAX_GNM_IMPORTS];
+static uintptr_t g_workload_originals[COTW_MAX_GNM_IMPORTS];
+static size_t g_workload_slot_count;
 static gnm_submit_fn g_original_plain_submit;
+static gnm_workload_submit_fn g_original_workload_submit;
 static uintptr_t *g_pad_slots[COTW_MAX_GNM_IMPORTS];
 static uintptr_t g_pad_originals[COTW_MAX_GNM_IMPORTS];
 static size_t g_pad_slot_count;
@@ -114,11 +120,12 @@ static void render_diag_maybe(void)
         return;
 
     (void)snprintf(status, sizeof(status),
-        "plain_hook_slots=%u\\nplain_calls=%llu\\nplain_scan_ok=%llu\\n"
+        "plain_hook_slots=%u\\nworkload_hook_slots=%u\\nplain_calls=%llu\\nplain_scan_ok=%llu\\n"
         "flip_calls=%llu\\nscan_ok=%llu\\nvideo_match=%llu\\n"
         "flip_tail=%llu\\ngpu_prepare=%llu\\nsplice_ok=%llu\\n"
         "present_ok=%llu\\n",
         (unsigned)g_plain_slot_count,
+        (unsigned)g_workload_slot_count,
         (unsigned long long)__atomic_load_n(&g_diag_plain_calls, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_plain_scan_ok, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_flip_calls, __ATOMIC_ACQUIRE),
@@ -228,45 +235,70 @@ static int restore_pointer(uintptr_t *slot, uintptr_t replacement)
  * rendering separately from the final flip call, so the flip DCB itself can
  * contain only PrepareFlip and no render-target registers. Keep this observer
  * read-only and scan at most once per ~12 ms while the menu is open. */
+static void observe_plain_submit(uint32_t count, void **dcb_addresses,
+                                 uint32_t *dcb_sizes, void **ccb_addresses,
+                                 uint32_t *ccb_sizes)
+{
+    __atomic_add_fetch(&g_diag_plain_calls, 1u, __ATOMIC_RELAXED);
+    if (!cotw_pad_worker_menu_visible() || !dcb_addresses || !dcb_sizes ||
+        count == 0u || count > 16u ||
+        ((ccb_addresses == 0) != (ccb_sizes == 0)))
+        return;
+
+    uint64_t now = sceKernelGetProcessTime();
+    uint64_t last = __atomic_load_n(&g_last_plain_scan_us, __ATOMIC_ACQUIRE);
+    int pending = 0;
+    if (g_target_mutex_ready) {
+        (void)scePthreadMutexLock(&g_target_mutex);
+        pending = g_pending_target_valid;
+        (void)scePthreadMutexUnlock(&g_target_mutex);
+    }
+    if (!pending && now >= last && now - last >= 12000u &&
+        __atomic_compare_exchange_n(&g_last_plain_scan_us, &last, now, 0,
+                                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        cotw_pm4_scan_result scan;
+        if (cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan)) {
+            cotw_pm4_target target = scan.has_last_slot0
+                ? scan.last_slot0 : scan.largest;
+            if (target.base_address && g_target_mutex_ready) {
+                (void)scePthreadMutexLock(&g_target_mutex);
+                g_pending_target = target;
+                g_pending_target_valid = 1;
+                (void)scePthreadMutexUnlock(&g_target_mutex);
+                __atomic_add_fetch(&g_diag_plain_scan_ok, 1u, __ATOMIC_RELAXED);
+            }
+        }
+    }
+}
+
 static int32_t gnm_plain_submit_hook(
     uint32_t count, void **dcb_addresses, uint32_t *dcb_sizes,
     void **ccb_addresses, uint32_t *ccb_sizes)
 {
     gnm_submit_fn original = g_original_plain_submit;
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
-    __atomic_add_fetch(&g_diag_plain_calls, 1u, __ATOMIC_RELAXED);
-
-    if (original && cotw_pad_worker_menu_visible() &&
-        dcb_addresses && dcb_sizes && count > 0u && count <= 16u &&
-        ((ccb_addresses == 0) == (ccb_sizes == 0))) {
-        uint64_t now = sceKernelGetProcessTime();
-        uint64_t last = __atomic_load_n(&g_last_plain_scan_us, __ATOMIC_ACQUIRE);
-        int pending = 0;
-        if (g_target_mutex_ready) {
-            (void)scePthreadMutexLock(&g_target_mutex);
-            pending = g_pending_target_valid;
-            (void)scePthreadMutexUnlock(&g_target_mutex);
-        }
-        if (!pending && now >= last && now - last >= 12000u &&
-            __atomic_compare_exchange_n(&g_last_plain_scan_us, &last, now, 0,
-                                        __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-            cotw_pm4_scan_result scan;
-            if (cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan)) {
-                cotw_pm4_target target = scan.has_last_slot0
-                    ? scan.last_slot0 : scan.largest;
-                if (target.base_address && g_target_mutex_ready) {
-                    (void)scePthreadMutexLock(&g_target_mutex);
-                    g_pending_target = target;
-                    g_pending_target_valid = 1;
-                    (void)scePthreadMutexUnlock(&g_target_mutex);
-                    __atomic_add_fetch(&g_diag_plain_scan_ok, 1u, __ATOMIC_RELAXED);
-                }
-            }
-        }
-    }
-
+    if (original)
+        observe_plain_submit(count, dcb_addresses, dcb_sizes,
+                             ccb_addresses, ccb_sizes);
     int32_t result = original
         ? original(count, dcb_addresses, dcb_sizes, ccb_addresses, ccb_sizes)
+        : -1;
+    __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    return result;
+}
+
+static int32_t gnm_workload_submit_hook(
+    uint64_t workload, uint32_t count, void **dcb_addresses,
+    uint32_t *dcb_sizes, void **ccb_addresses, uint32_t *ccb_sizes)
+{
+    gnm_workload_submit_fn original = g_original_workload_submit;
+    __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    if (original)
+        observe_plain_submit(count, dcb_addresses, dcb_sizes,
+                             ccb_addresses, ccb_sizes);
+    int32_t result = original
+        ? original(workload, count, dcb_addresses, dcb_sizes,
+                   ccb_addresses, ccb_sizes)
         : -1;
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     return result;
@@ -579,6 +611,38 @@ int cotw_gnm_hook_install(void)
         }
     }
 
+    /* Some engines route their ordinary rendering through the workload
+     * variant; observe that path too when the retail executable imports it. */
+    {
+        void *workload_export = 0;
+        uintptr_t *found_slots[COTW_MAX_GNM_IMPORTS] = {0};
+        if (sceKernelDlsym(g_gnm_module, "sceGnmSubmitCommandBuffersForWorkload",
+                           &workload_export) >= 0 && workload_export) {
+            g_original_workload_submit =
+                (gnm_workload_submit_fn)workload_export;
+            size_t found = cotw_elf_find_import_slots(
+                (void *)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
+                "sceGnmSubmitCommandBuffersForWorkload", found_slots,
+                COTW_MAX_GNM_IMPORTS, mapped_readable, 0);
+            for (size_t i = 0; i < found; ++i) {
+                uintptr_t original = 0;
+                if (mapped_readable(found_slots[i], sizeof(uintptr_t), 0) &&
+                    __atomic_load_n(found_slots[i], __ATOMIC_ACQUIRE) ==
+                        (uintptr_t)workload_export &&
+                    patch_pointer(found_slots[i],
+                                  (uintptr_t)gnm_workload_submit_hook,
+                                  &original) == 0 &&
+                    original == (uintptr_t)workload_export) {
+                    g_workload_slots[g_workload_slot_count] = found_slots[i];
+                    g_workload_originals[g_workload_slot_count] = original;
+                    ++g_workload_slot_count;
+                } else if (original) {
+                    (void)restore_pointer(found_slots[i], original);
+                }
+            }
+        }
+    }
+
     /* If the main executable imports scePadReadState directly, intercept it
      * so menu navigation can consume its controls before the game sees them. */
     {
@@ -654,6 +718,11 @@ void cotw_gnm_hook_remove(void)
             (uintptr_t)gnm_plain_submit_hook)
             (void)restore_pointer(g_plain_slots[i], g_plain_originals[i]);
     }
+    for (size_t i = 0; i < g_workload_slot_count; ++i) {
+        if (__atomic_load_n(g_workload_slots[i], __ATOMIC_ACQUIRE) ==
+            (uintptr_t)gnm_workload_submit_hook)
+            (void)restore_pointer(g_workload_slots[i], g_workload_originals[i]);
+    }
     for (size_t i = 0; i < g_pad_slot_count; ++i) {
         if (__atomic_load_n(g_pad_slots[i], __ATOMIC_ACQUIRE) ==
             (uintptr_t)pad_read_hook)
@@ -674,10 +743,12 @@ void cotw_gnm_hook_remove(void)
     g_hook_installed = 0;
     g_slot_count = 0;
     g_plain_slot_count = 0;
+    g_workload_slot_count = 0;
     g_pad_slot_count = 0;
     g_video_slot_count = 0;
     g_original_submit = 0;
     g_original_plain_submit = 0;
+    g_original_workload_submit = 0;
     g_pending_target_valid = 0;
     g_original_pad_read = 0;
     g_original_video_register = 0;
