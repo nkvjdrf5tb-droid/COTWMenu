@@ -25,6 +25,7 @@ static volatile int g_pad_run;
 static int g_pad_thread_started;
 static int g_menu_mutex_ready;
 static volatile int g_pad_hook_active;
+static volatile int g_menu_visible;
 static cotw_menu_state g_pad_menu;
 static uint32_t g_previous_buttons;
 
