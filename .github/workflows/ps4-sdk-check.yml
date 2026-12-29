@@ -85,19 +85,19 @@ jobs:
           test -s build/crtprx.o
           test -s libGoldHEN_Hook.a
 
-      - name: Build and validate COTWMenu ELF SPRX
+      - name: Build and validate COTWMenu GoldHEN PRX
         run: |
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.elf
-          test -s build/COTWMenu.sprx
+          test -s build/COTWMenu.prx
           python3 - <<'PY'
           from pathlib import Path
           import base64
           import hashlib
           import struct
 
-          p = Path("build/COTWMenu.sprx")
+          p = Path("build/COTWMenu.prx")
           b = p.read_bytes()
           elf = Path("build/COTWMenu.elf").read_bytes()
           assert b[:4] == bytes.fromhex("7f454c46"), "primary SPRX is not an ELF-based PS4 module"
@@ -186,9 +186,9 @@ jobs:
           assert not any(value in source for value in stale), "raw file offsets incorrectly used as image RVAs"
           PY
 
-      - name: Upload COTWMenu full-screen test build
+      - name: Upload COTWMenu full-screen PRX
         uses: actions/upload-artifact@v4
         with:
-          name: COTWMenu-sprx-fullscreen
-          path: build/COTWMenu.sprx
+          name: COTWMenu-prx-fullscreen
+          path: build/COTWMenu.prx
           if-no-files-found: error
