@@ -34,20 +34,18 @@ int main(void)
     assert(strcmp(view.section, "PLAYER") == 0);
     assert(view.sel == 1);
     assert(view.nrows == 5);
-    assert(strcmp(view.rows[0].label, "Money boost (1M)") == 0);
-    assert(strcmp(view.rows[1].label, "XP boost (1M)") == 0);
-    assert(strcmp(view.rows[2].label, "Skill points (99)") == 0);
-    assert(strstr(view.note, "PROFILE HOOK NOT READY") != 0);
-    state.profile_hook_ready = 1;
-    assert(cotw_menu_build_view(&state, &view) == 1);
-    assert(strstr(view.note, "PROFILE HOOK READY") != 0);
+    assert(strcmp(view.rows[0].label, "Money boost: not wired") == 0);
+    assert(strcmp(view.rows[1].label, "XP boost: not wired") == 0);
+    assert(strcmp(view.rows[2].label, "Skill points: not wired") == 0);
+    assert(strstr(view.note, "PROFILE ACTIONS OFFLINE") != 0);
+    assert(view.rows[0].kind == VOV_TEXT);
 
     state.page = COTW_PAGE_WEAPONS;
     state.selected = 0;
     assert(cotw_menu_build_view(&state, &view) == 1);
     assert(strcmp(view.section, "WEAPONS") == 0);
     assert(view.nrows == 5);
-    assert(strcmp(view.rows[0].label, "Unlock all weapons (shop)") == 0);
-    assert(view.rows[0].kind == VOV_TOGGLE);
+    assert(strcmp(view.rows[0].label, "Weapon unlocks: not wired") == 0);
+    assert(view.rows[0].kind == VOV_TEXT);
     return 0;
 }
