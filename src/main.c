@@ -65,7 +65,12 @@ static void *hook_worker_main(void *arg)
              * are all required for a usable full-screen menu. Without the
              * pad hook, polling can display the menu but cannot consume input
              * from the game. Tear down partial hooks and retry later. */
-            if (hook_rc >= 0 && (hook_rc & 7) == 7) {
+            /* GNM submit (bit 0) and VideoOut registration (bit 2) are
+             * required for rendering. The imported pad-read hook (bit 1) is
+             * optional: when absent, pad_worker keeps its own scePadReadState
+             * polling path active. Requiring all three bits prevented the
+             * menu from ever becoming ready on builds without that GOT slot. */
+            if (hook_rc >= 0 && (hook_rc & 5) == 5) {
                 if (hook_rc & 1)
                     population_rc = cotw_population_hook_install();
                 cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
