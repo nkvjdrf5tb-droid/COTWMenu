@@ -117,10 +117,12 @@ static void *pad_worker_main(void *arg)
             next_resolve = now + 1000000;
         }
 
-        if (__atomic_load_n(&g_pad_hook_active, __ATOMIC_ACQUIRE)) {
-            sceKernelUsleep(8000);
-            continue;
-        }
+        /* Keep independent controller polling active even when the game's
+         * scePadReadState import is hooked. Some game paths can bypass that
+         * executable GOT slot; polling provides a second route to menu input.
+         * Both routes share g_previous_buttons and g_menu_mutex, so the same
+         * button edge is handled only once. The hook still neutralizes the
+         * sample delivered to the game whenever it observes an open menu. */
 
         if (pad_handle >= 0 && p_read_pad_state) {
             OrbisPadData data;
