@@ -28,6 +28,21 @@ static int g_overlay_ready;
 static uint32_t g_overlay_next_slot;
 static uint8_t g_overlay_slot_used[OVL_SLOT_COUNT];
 static volatile uint32_t g_overlay_prepare_lock;
+static volatile uint64_t g_last_present_us;
+
+void cotw_overlay_gpu_note_presented(void)
+{
+    __atomic_store_n(&g_last_present_us, sceKernelGetProcessTime(), __ATOMIC_RELEASE);
+}
+
+int cotw_overlay_gpu_is_presented_recently(void)
+{
+    uint64_t last = __atomic_load_n(&g_last_present_us, __ATOMIC_ACQUIRE);
+    uint64_t now = sceKernelGetProcessTime();
+    /* Fail open: never steal gameplay controls unless a real overlay frame
+     * was submitted successfully within the last quarter second. */
+    return last != 0 && now >= last && (now - last) < 250000u;
+}
 
 static void cache_writeback_invalidate(const void *address, size_t bytes)
 {
