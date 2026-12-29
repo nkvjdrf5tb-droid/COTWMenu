@@ -16,8 +16,9 @@ Therefore, copying the reference sources into this OpenOrbis C build would not p
 
 1. Port the minimal PS4 GNM flip-hook/render-target-discovery path to the APIs available in OpenOrbis, or move the build to an ORBIS SDK environment if available.
 2. Keep the hook fail-closed: if the flip function, target, buffer slot, or command-buffer splice cannot be validated, forward the game's original submit unchanged.
-3. Use a verified PS4 shader-binary pipeline. The public `PS4-OpenGNM/opengnm-psbc` project documents SPIR-V-to-GNM shader binary generation and OpenOrbis cross-compilation, including hardware-validated PS4 vertex/pixel shader output. It may provide a route around the proprietary PSSL compiler, but it is not yet integrated here.
-4. Connect the existing menu model and R1 + Square input adapter to the renderer callback only after the flip hook is proven.
+3. Observe both ordinary GNM submit entry points (`sceGnmSubmitCommandBuffers` and its workload variant) while the menu is open. The flip submit often contains only PrepareFlip; the latest render-target registers must be captured from the preceding ordinary scene submit, then cross-checked against the registered VideoOut buffer for the pending display index. This observer is read-only and rate-limited.
+4. Use a verified PS4 shader-binary pipeline. The public `PS4-OpenGNM/opengnm-psbc` project documents SPIR-V-to-GNM shader binary generation and OpenOrbis cross-compilation, including hardware-validated PS4 vertex/pixel shader output. It may provide a route around the proprietary PSSL compiler, but it is not yet integrated here.
+5. Connect the existing menu model and R1 + Square input adapter to the renderer callback only after the flip hook is proven.
 
 Shader compiler reference: https://github.com/PS4-OpenGNM/opengnm-psbc
 
