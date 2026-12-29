@@ -46,9 +46,7 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
 
     if (state->page == COTW_PAGE_PLAYER) {
         (void)snprintf(out_view->note, sizeof(out_view->note),
-                       state->profile_hook_ready
-                           ? "PROFILE HOOK READY"
-                           : "PROFILE HOOK NOT READY");
+                       "PROFILE ACTIONS OFFLINE: RUNTIME LAYOUT UNVERIFIED");
     } else if (state->page == COTW_PAGE_ANIMALS) {
         (void)snprintf(out_view->note, sizeof(out_view->note),
                        state->animal_hook_ready
