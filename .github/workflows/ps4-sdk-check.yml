@@ -95,10 +95,25 @@ jobs:
         run: |
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
+          test -s build/COTWMenu.elf
           test -s build/COTWMenu.sprx
-          python3 -c "from pathlib import Path; p=Path('build/COTWMenu.sprx'); assert p.read_bytes()[:4] == bytes.fromhex('4f153d1d'), 'output is not a final PS4 SELF'"
-          python3 -c "import struct; from pathlib import Path; b=Path('build/COTWMenu.sprx').read_bytes(); expected=(0x2b36738,0x2b35368,0x2b35f60); stale=(0x2c5a738,0x2c59368,0x2c59f60); assert all(struct.pack('<I', x) in b for x in expected), 'verified v02.11 GOT offsets missing from PRX'; assert not any(struct.pack('<I', x) in b for x in stale), 'stale GOT offsets remain in PRX'"
-          file build/COTWMenu.sprx
+          python3 -c "from pathlib import Path; import struct; p=Path('build/COTWMenu.sprx'); b=p.read_bytes(); assert b[:4] == b'\\x7fELF', 'GoldHEN plugin output must match the known-loadable ELF module format'; assert struct.unpack_from('<H', b, 16)[0] == 0xfe18, 'unexpected PS4 ELF module type'"
+          readelf -Ws build/COTWMenu.elf | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(plugin_load|plugin_unload|g_pluginName)
+
+      - name: Upload COTWMenu build
+        uses: actions/upload-artifact@v4
+        with:
+          name: COTWMenu-sprx-fullscreen
+          path: |
+            build/COTWMenu.sprx
+            build/COTWMenu-self.prx
+          if-no-files-found: error
+
+          python3 -c "import struct; from pathlib import Path; b=Path('build/COTWMenu.sprx').read_bytes(); expected=(0x2b36738,0x2b35368,0x2b35f60); stale=(0x2c5a738,0x2c59368,0x2c59f60); assert all(struct.pack('<I', x) in b for x in expected), 'verified v02.11 GOT offsets missing from ELF'; assert not any(struct.pack('<I', x) in b for x in stale), 'stale GOT offsets remain in ELF'"
+          make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK" build/COTWMenu-self.prx
+          test -s build/COTWMenu-self.prx
+          python3 -c "from pathlib import Path; p=Path('build/COTWMenu-self.prx'); assert p.read_bytes()[:4] == bytes.fromhex('4f153d1d'), 'separate packaged fallback is not a PS4 SELF'"
+          file build/COTWMenu.sprx build/COTWMenu-self.prx
 
       - name: Upload COTWMenu build
         uses: actions/upload-artifact@v4
