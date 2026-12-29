@@ -61,7 +61,6 @@ void cotw_menu_init(cotw_menu_state *state)
     state->selected = 0;
     state->visible = 0;
     state->animal_hook_ready = 0;
-    state->profile_hook_ready = 0;
     state->revision = 1;
     for (p = 0; p < COTW_MENU_PAGE_COUNT; ++p) {
         for (i = 0; i < COTW_MENU_MAX_ENTRIES; ++i) {
