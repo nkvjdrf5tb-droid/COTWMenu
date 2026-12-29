@@ -40,13 +40,13 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
         gpu_rc = cotw_overlay_gpu_init();
         if (gpu_rc == 0)
             hook_rc = cotw_gnm_hook_install();
-        if ((hook_rc & 1) != 0)
+        if (hook_rc >= 0 && (hook_rc & 1) != 0)
             population_rc = cotw_population_hook_install();
         cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
         /* GNM submit + VideoOut registration are required for the overlay.
          * Pad interception is optional: the worker can still read controls,
          * but game input may not be suppressed if that import cannot be hooked. */
-        if ((hook_rc & 5) != 5) {
+        if (hook_rc < 0 || (hook_rc & 5) != 5) {
             cotw_population_hook_remove();
             cotw_gnm_hook_remove();
             if (gpu_rc == 0)
@@ -57,7 +57,7 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
     final_printf("pad=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4) animal_hook=%d; player profile actions offline; open chord R1 + Square\n",
                  pad_rc, gpu_rc, hook_rc, population_rc);
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
-                 (hook_rc & 5) == 5
+                 (hook_rc >= 0 && (hook_rc & 5) == 5)
                     ? ((hook_rc & 2) != 0
                         ? (population_rc == 1
                             ? "COTWMenu loaded; overlay and experimental reserve hook active. Player actions offline.\n"
