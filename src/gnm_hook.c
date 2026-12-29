@@ -79,6 +79,47 @@ static volatile uint32_t g_active_calls;
 static cotw_pm4_target g_last_target;
 static int g_has_last_target;
 
+/* Low-rate runtime evidence for the overlay path. The controller log proves
+ * the chord is seen; this file identifies which GPU/flip gate is next failing. */
+static volatile uint64_t g_diag_flip_calls;
+static volatile uint64_t g_diag_scan_ok;
+static volatile uint64_t g_diag_video_ok;
+static volatile uint64_t g_diag_tail_ok;
+static volatile uint64_t g_diag_prepare_ok;
+static volatile uint64_t g_diag_splice_ok;
+static volatile uint64_t g_diag_present_ok;
+static volatile uint64_t g_diag_last_us;
+
+static void render_diag_maybe(void)
+{
+    uint64_t now = sceKernelGetProcessTime();
+    uint64_t last = __atomic_load_n(&g_diag_last_us, __ATOMIC_ACQUIRE);
+    char status[640];
+    int32_t fd;
+    if (now < last || now - last < 2000000u ||
+        !__atomic_compare_exchange_n(&g_diag_last_us, &last, now, 0,
+                                     __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        return;
+
+    (void)snprintf(status, sizeof(status),
+        "flip_calls=%llu\\nscan_ok=%llu\\nvideo_match=%llu\\n"
+        "flip_tail=%llu\\ngpu_prepare=%llu\\nsplice_ok=%llu\\n"
+        "present_ok=%llu\\n",
+        (unsigned long long)__atomic_load_n(&g_diag_flip_calls, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_scan_ok, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_video_ok, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_tail_ok, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_prepare_ok, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_splice_ok, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_present_ok, __ATOMIC_ACQUIRE));
+    fd = sceKernelOpen("/data/GoldHEN/COTWMenu_render.txt",
+                       0x200 | 0x001 | 0x400, 0777);
+    if (fd >= 0) {
+        (void)sceKernelWrite(fd, status, strlen(status));
+        sceKernelClose(fd);
+    }
+}
+
 /* remainder intentionally retained verbatim below by the replacement patch */
 static int mapped_readable(const void *address, size_t bytes, void *userdata)
 {
@@ -263,16 +304,30 @@ static int32_t gnm_submit_flip_hook(
 
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     gnm_submit_flip_fn original = g_original_submit;
+    int scan_ok = 0;
+    int video_ok = 0;
+    __atomic_add_fetch(&g_diag_flip_calls, 1u, __ATOMIC_RELAXED);
+
+    /* Count each validated gate separately so a missing frame can be traced
+     * without guessing whether command scanning or scanout matching failed. */
+    if (original && flip_mode == 1u && dcb_addresses && dcb_sizes &&
+        ((ccb_addresses == 0) == (ccb_sizes == 0)) &&
+        count > 0u && count <= 16u) {
+        scan_ok = cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan);
+        if (scan_ok)
+            __atomic_add_fetch(&g_diag_scan_ok, 1u, __ATOMIC_RELAXED);
+        if (scan_ok && scan.has_last_slot0) {
+            video_ok = video_buffer_matches(&scan.last_slot0, display_index,
+                                            video_handle);
+            if (video_ok)
+                __atomic_add_fetch(&g_diag_video_ok, 1u, __ATOMIC_RELAXED);
+        }
+    }
 
     /* Only splice when the final DCB contains a validated flip packet.
      * The flip packet is moved after the overlay shader, never submitted
      * ahead of it. The game's DCB bytes themselves remain untouched. */
-    if (original && flip_mode == 1u && dcb_addresses && dcb_sizes &&
-        ((ccb_addresses == 0) == (ccb_sizes == 0)) &&
-        count > 0u && count <= 16u &&
-        cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan) &&
-        scan.has_last_slot0 &&
-        video_buffer_matches(&scan.last_slot0, display_index, video_handle)) {
+    if (original && scan_ok && scan.has_last_slot0 && video_ok) {
         uint32_t tail_offset = 0, tail_dwords = 0;
         uint32_t last = count - 1u;
         if ((dcb_sizes[last] & 3u) == 0u &&
@@ -280,6 +335,7 @@ static int32_t gnm_submit_flip_hook(
             cotw_pm4_find_flip_tail((const uint32_t *)dcb_addresses[last],
                                    dcb_sizes[last] / 4u,
                                    &tail_offset, &tail_dwords)) {
+            __atomic_add_fetch(&g_diag_tail_ok, 1u, __ATOMIC_RELAXED);
             cotw_pm4_target target = scan.last_slot0;
             void *overlay_dcb = 0;
             uint32_t overlay_size = 0;
@@ -293,7 +349,10 @@ static int32_t gnm_submit_flip_hook(
 
             if (cotw_overlay_gpu_prepare(&target, &overlay_dcb,
                                          &overlay_size) &&
-                overlay_dcb && overlay_size &&
+                overlay_dcb && overlay_size) {
+                __atomic_add_fetch(&g_diag_prepare_ok, 1u, __ATOMIC_RELAXED);
+            }
+            if (overlay_dcb && overlay_size &&
                 cotw_overlay_gpu_append_tail(
                     overlay_dcb, &overlay_size,
                     (const uint8_t *)dcb_addresses[last] +
@@ -307,6 +366,7 @@ static int32_t gnm_submit_flip_hook(
                         ccb_addresses ? augmented_ccb : 0,
                         ccb_sizes ? augmented_ccb_sizes : 0,
                         &submit_count)) {
+                    __atomic_add_fetch(&g_diag_splice_ok, 1u, __ATOMIC_RELAXED);
                     submit_dcb = augmented_dcb;
                     submit_sizes = augmented_sizes;
                     if (ccb_addresses) submit_ccb = augmented_ccb;
@@ -329,8 +389,11 @@ static int32_t gnm_submit_flip_hook(
         : -1;
     if (overlay_prepared && result < 0)
         cotw_overlay_gpu_cancel(prepared_overlay_dcb);
-    else if (overlay_prepared && result == 0)
+    else if (overlay_prepared && result == 0) {
         cotw_overlay_gpu_note_presented();
+        __atomic_add_fetch(&g_diag_present_ok, 1u, __ATOMIC_RELAXED);
+    }
+    render_diag_maybe();
 
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     return result;
