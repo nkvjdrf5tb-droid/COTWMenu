@@ -134,7 +134,6 @@ static void *pad_worker_main(void *arg)
                 if (input != COTW_INPUT_NONE)
                     (void)cotw_menu_input(&g_pad_menu, input);
                 (void)scePthreadMutexUnlock(&g_menu_mutex);
-                if (input != COTW_INPUT_NONE)
             } else if (++read_failures > 375) {
                 pad_handle = -1;
                 read_failures = 0;
@@ -208,8 +207,6 @@ void cotw_pad_worker_process(OrbisPadData *data)
     if (input != COTW_INPUT_NONE)
         (void)cotw_menu_input(&g_pad_menu, input);
     (void)scePthreadMutexUnlock(&g_menu_mutex);
-    if (input != COTW_INPUT_NONE)
-
     /* Consume every gameplay control while the full-screen menu is open.
      * The open/close chord frame is consumed too, so it never leaks to game. */
     if (was_visible || input == COTW_INPUT_MENU_TOGGLE) {
