@@ -139,7 +139,7 @@ jobs:
           # string table, not the ordinary ELF .dynstr section.
           strtab = tags[0x61000035][0]
           def cstring(offset):
-              end = dynlib.find(b"\0", offset)
+              end = dynlib.find(bytes([0]), offset)
               assert end >= 0, f"unterminated SCE string at {offset:#x}"
               return dynlib[offset:end].decode("ascii")
 
@@ -169,7 +169,7 @@ jobs:
               name_off, info, other, shndx, value, size = struct.unpack_from("<IBBHQQ", dynlib, symtab + i * 0x18)
               if shndx == 0 or value == 0 or (info >> 4) not in (1, 2):
                   continue
-              end = dynlib.find(b"\0", strtab + name_off)
+              end = dynlib.find(bytes([0]), strtab + name_off)
               assert end >= 0, "unterminated export NID"
               nid = dynlib[strtab + name_off:end].decode("ascii")
               for symbol in expected_exports:
