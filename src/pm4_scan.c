@@ -11,9 +11,10 @@
 #define PM4_CB_COLOR0_DCC_BASE 0xA325u
 #define PM4_CB_SLOT_STRIDE 0x0Fu
 #define PM4_CB_REQUIRED_REGS 6u
-#define PM4_MAX_CHAIN_DEPTH 64u
-#define PM4_MAX_IB_DWORDS (16u * 1024u * 1024u)
-#define PM4_SCAN_BUDGET (64ull * 1024ull * 1024ull)
+#define PM4_MAX_CHAIN_DEPTH 16u
+#define PM4_MAX_IB_DWORDS (256u * 1024u)
+#define PM4_SCAN_BUDGET (1ull * 1024ull * 1024ull)
+#define PM4_MAX_DCB_BYTES (1u * 1024u * 1024u)
 #define PM4_NUM_HW_REGS (PM4_CB_COLOR0_DCC_BASE - PM4_CB_COLOR0_BASE + 1u)
 
 typedef struct scan_state {
@@ -195,7 +196,7 @@ int cotw_pm4_scan(void *const dcb_addresses[], const uint32_t dcb_sizes[],
 
     for (uint32_t i = 0; i < count; ++i) {
         size_t bytes = dcb_sizes[i];
-        if (!dcb_addresses[i] || bytes < 8u || (bytes & 3u))
+        if (!dcb_addresses[i] || bytes < 8u || bytes > PM4_MAX_DCB_BYTES || (bytes & 3u))
             continue;
         if (!readable || !readable(dcb_addresses[i], bytes, userdata))
             continue;
