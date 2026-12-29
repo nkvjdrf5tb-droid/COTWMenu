@@ -107,7 +107,7 @@ jobs:
           stale = ("0x2b36738u", "0x2b35368u", "0x2b35f60u")
           assert not any(value in source for value in stale), "raw file offsets incorrectly used as image RVAs"
           PY
-          readelf -Ws build/COTWMenu.elf | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(plugin_load|plugin_unload|g_pluginName)'
+          readelf --dyn-syms build/COTWMenu.sprx | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(plugin_load|plugin_unload|g_pluginName)'
 
       - name: Upload COTWMenu full-screen test build
         uses: actions/upload-artifact@v4
