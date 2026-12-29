@@ -12,8 +12,12 @@ extern "C" {
 int cotw_overlay_build_dcb(const cotw_pm4_target *target,
                            const uint8_t *palette, const uint8_t *pixels,
                            uint32_t *table, const uint32_t *shader,
-                           volatile uint64_t *completion_marker,
                            uint32_t *dcb, uint32_t *out_size);
+
+/* Append the GPU completion event after all commands that reference this DCB. */
+int cotw_overlay_append_completion_marker(uint32_t *dcb, uint32_t *size,
+                                          uint32_t capacity_bytes,
+                                          volatile uint64_t *marker);
 
 #ifdef __cplusplus
 }
