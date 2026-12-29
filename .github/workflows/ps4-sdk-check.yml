@@ -97,7 +97,8 @@ jobs:
           import struct
           p = Path("build/COTWMenu.sprx")
           b = p.read_bytes()
-          assert b[:4] == bytes.fromhex("4f153d1d"), "output is not a packaged PS4 SELF PRX"
+          assert b[:4] == bytes.fromhex("7f454c46"), "create-fself output is not an Orbis ELF (OELF)"
+          assert len(b) > 4096, "OELF output is unexpectedly small"
           source = Path("src/gnm_hook.c").read_text()
           expected = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
           assert all(value in source for value in expected), "v02.11 image-relative import offsets missing"
