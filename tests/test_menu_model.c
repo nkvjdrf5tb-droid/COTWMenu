@@ -14,9 +14,6 @@ int main(void)
     assert(page && page->entry_count == 7);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_ANIMALS, 1) == 0);
     assert(cotw_menu_get_toggle(&state, COTW_PAGE_SETTINGS, 1) == 1);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 0) == 0);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 1) == 0);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 2) == 0);
 
     assert(cotw_menu_input(&state, COTW_INPUT_MENU_TOGGLE) == 1);
     assert(state.visible == 1);
@@ -43,21 +40,15 @@ int main(void)
     state.visible = 1;
     state.page = COTW_PAGE_PLAYER;
     state.selected = 0;
-    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 0) == 1);
-    state.selected = 1;
-    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 1) == 1);
-    state.selected = 2;
-    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_PLAYER, 2) == 1);
+    page = cotw_menu_get_page(COTW_PAGE_PLAYER);
+    assert(page && page->entries[0].kind == COTW_ENTRY_READONLY);
+    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 0);
 
     page = cotw_menu_get_page(COTW_PAGE_WEAPONS);
     assert(page && page->entry_count == 5);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_WEAPONS, 0) == 0);
+    assert(page->entries[0].kind == COTW_ENTRY_READONLY);
     state.page = COTW_PAGE_WEAPONS;
     state.selected = 0;
-    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 1);
-    assert(cotw_menu_get_toggle(&state, COTW_PAGE_WEAPONS, 0) == 1);
+    assert(cotw_menu_input(&state, COTW_INPUT_CONFIRM) == 0);
     return 0;
 }
