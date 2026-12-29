@@ -2,7 +2,7 @@ name: COTWMenu PS4 build
 
 on:
   push:
-    branches: [main, menu-foundation, fix/prx-output-self, fix/fullscreen-self-output, fix/menu-open-r1-dpad-right]
+    branches: [main, menu-foundation, fix/prx-output-self, fix/fullscreen-self-output, fix/menu-open-r1-dpad-right, debug/input-render-diagnostics]
     paths:
       - '.github/workflows/**'
       - 'README.md'
