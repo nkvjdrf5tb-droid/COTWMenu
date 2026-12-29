@@ -35,6 +35,27 @@ static void write_marker(const char *path, const char *message)
     }
 }
 
+/* Send a real PS4 ShellUI toast; the status marker above is only a file. */
+static int send_loaded_notification(void)
+{
+    OrbisNotificationRequest request;
+    int rc;
+
+    memset(&request, 0, sizeof(request));
+    request.type = NotificationRequest;
+    request.unk3 = 0;
+    request.useIconImageUri = 1;
+    request.targetId = -1;
+    (void)snprintf(request.iconUri, sizeof(request.iconUri),
+                   "cxml://psnotification/tex_icon_system");
+    (void)snprintf(request.message, sizeof(request.message),
+                   "COTWMenu Loaded Successfully");
+
+    rc = sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
+    final_printf("loaded notification result: %d\\n", rc);
+    return rc;
+}
+
 /*
  * GoldHEN may invoke plugin_load before the target game has finished
  * publishing proc_info and its import table. A one-shot hook attempt at
@@ -75,6 +96,7 @@ static void *hook_worker_main(void *arg)
                              hook_rc, population_rc, attempts);
                 write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                              "COTWMenu active; GNM, VideoOut, and PAD hooks ready.\n");
+                (void)send_loaded_notification();
                 break;
             }
 
