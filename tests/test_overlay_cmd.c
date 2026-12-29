@@ -31,7 +31,10 @@ int main(void)
     target.regs[5] = 8u;
 
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 1);
+                                  shader, dcb, &size) == 1);
+    assert(size == 63u * sizeof(uint32_t));
+    assert(cotw_overlay_append_completion_marker(
+        dcb, &size, sizeof(dcb), &marker) == 1);
     assert(size == 69u * sizeof(uint32_t));
     assert(table[8] == (uint32_t)(target.base_address >> 8));
     assert(table[9] == (((uint32_t)(target.base_address >> 40) & 0xFFu) |
@@ -71,7 +74,7 @@ int main(void)
     target.width = 1280u;
     target.height = 720u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 1);
+                                  shader, dcb, &size) == 1);
     assert(table[138] == ((2u << 12) | (2u << 16)));
     assert(dcb[43] == 160u && dcb[44] == 90u);
 
@@ -79,14 +82,14 @@ int main(void)
     target.width = 1600u;
     target.height = 900u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 1);
+                                  shader, dcb, &size) == 1);
     assert(table[138] == (32u | (1u << 12) | (21u << 16)));
     assert(dcb[43] == 192u && dcb[44] == 108u);
 
     target.width = 3840u;
     target.height = 2160u;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 1);
+                                  shader, dcb, &size) == 1);
     assert(table[138] == (960u | (544u << 16)));
     assert(dcb[43] == 240u && dcb[44] == 134u);
 
@@ -94,14 +97,14 @@ int main(void)
     target.height = 1088u;
     target.slot = 1;
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 0);
+                                  shader, dcb, &size) == 0);
     target.slot = 0;
     target.regs[4] = (7u << 2);
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 0);
+                                  shader, dcb, &size) == 0);
     target.regs[4] = (10u << 2) | (1u << 14);
     assert(cotw_overlay_build_dcb(&target, palette, pixels, table,
-                                  shader, &marker, dcb, &size) == 0);
+                                  shader, dcb, &size) == 0);
     free(pixels);
     return 0;
 }
