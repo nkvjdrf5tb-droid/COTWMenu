@@ -313,7 +313,10 @@ static int32_t gnm_submit_flip_hook(
     /* Restrict PM4 inspection to the known flip mode. Scanning other
      * synchronization modes adds work to ordinary submits and can stall the
      * game's render thread. Unmatched modes are forwarded untouched. */
-    if (original && flip_mode == 1u && dcb_addresses && dcb_sizes &&
+    /* The menu renderer is dormant during normal gameplay. Avoid walking
+     * game command buffers on every submit unless the user opened the menu. */
+    if (original && cotw_pad_worker_menu_visible() && flip_mode == 1u &&
+        dcb_addresses && dcb_sizes &&
         ((ccb_addresses == 0) == (ccb_sizes == 0)) &&
         count > 0u && count <= 16u) {
         scan_ok = cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan);
