@@ -5,6 +5,7 @@
 #include <orbis/UserService.h>
 #include "pad_worker.h"
 #include "pad_input.h"
+#include "overlay_gpu.h"
 
 typedef int32_t (*get_user_fn)(int32_t *);
 typedef int32_t (*get_pad_handle_fn)(int32_t, uint32_t, uint32_t);
