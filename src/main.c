@@ -96,8 +96,14 @@ static void *hook_worker_main(void *arg)
                 __atomic_store_n(&g_hooks_ready, 1, __ATOMIC_RELEASE);
                 final_printf("overlay hooks ready: hooks=%d animal_hook=%d after %u retries\n",
                              hook_rc, (hook_rc & 2) != 0, population_rc, attempts);
-                write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
-                             "COTWMenu active; GNM, VideoOut, and PAD hooks ready.\n");
+                char runtime_status[256];
+                (void)snprintf(runtime_status, sizeof(runtime_status),
+                    "COTWMenu active; GNM and VideoOut hooks ready.\\n"
+                    "PAD import hook=%s; independent controller polling active.\\n"
+                    "hook_bits=%d; animal_hook=%d; retries=%u\\n",
+                    (hook_rc & 2) ? "installed" : "not-installed",
+                    hook_rc, population_rc, attempts);
+                write_marker("/data/GoldHEN/COTWMenu_loaded.txt", runtime_status);
                 break;
             }
 
