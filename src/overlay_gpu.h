@@ -10,6 +10,8 @@ extern "C" {
 #endif
 
 int cotw_overlay_gpu_init(void);
+void cotw_overlay_gpu_note_presented(void);
+int cotw_overlay_gpu_is_presented_recently(void);
 void cotw_overlay_gpu_shutdown(void);
 void cotw_overlay_gpu_cancel(void *dcb);
 int cotw_overlay_gpu_append_tail(void *dcb, uint32_t *size,
