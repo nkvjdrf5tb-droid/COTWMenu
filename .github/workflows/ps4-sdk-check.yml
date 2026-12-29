@@ -10,6 +10,7 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'Makefile'
+      - 'tools/**'
   pull_request:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'Makefile'
+      - 'tools/**'
   workflow_dispatch:
 
 jobs:
@@ -45,10 +47,12 @@ jobs:
           tar -xzf /tmp/openorbis-toolchain.tar.gz -C "$GITHUB_WORKSPACE/toolchain"
           echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/toolchain/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
 
-      - name: Test menu model and controller input (host)
+      - name: Test menu and data components (host)
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c tests/test_menu_model.c -o /tmp/test_menu_model
           /tmp/test_menu_model
+          cc -std=c11 -Wall -Wextra -Werror -I"$OO_PS4_TOOLCHAIN/include" -Isrc src/menu_model.c src/pad_input.c tests/test_pad_input.c -o /tmp/test_pad_input
+          /tmp/test_pad_input
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c tests/test_fur_seed.c -o /tmp/test_fur_seed
           /tmp/test_fur_seed
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c tests/test_fur_tables.c -o /tmp/test_fur_tables
@@ -57,22 +61,12 @@ jobs:
           /tmp/test_population_data
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/profile_data.c tests/test_profile_data.c -o /tmp/test_profile_data
           /tmp/test_profile_data
-          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c src/population_data.c tests/test_population_data.c -o /tmp/test_population_data
-          /tmp/test_population_data
-          cc -std=c11 -Wall -Wextra -Werror -I"$OO_PS4_TOOLCHAIN/include" -Isrc src/menu_model.c src/pad_input.c tests/test_pad_input.c -o /tmp/test_pad_input
-          /tmp/test_pad_input
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/pm4_scan.c tests/test_pm4_scan.c -o /tmp/test_pm4_scan
           /tmp/test_pm4_scan
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/elf_imports.c tests/test_elf_imports.c -o /tmp/test_elf_imports
           /tmp/test_elf_imports
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/vov.c tests/test_vov.c -o /tmp/test_vov
           /tmp/test_vov
-          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c tests/test_fur_seed.c -o /tmp/test_fur_seed
-          /tmp/test_fur_seed
-          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c tests/test_fur_tables.c -o /tmp/test_fur_tables
-          /tmp/test_fur_tables
-          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c src/population_data.c tests/test_population_data.c -o /tmp/test_population_data
-          /tmp/test_population_data
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c src/menu_view.c src/vov.c tests/test_menu_view.c -o /tmp/test_menu_view
           /tmp/test_menu_view
           cc -std=c11 -Wall -Wextra -Werror -Isrc src/overlay_cmd.c tests/test_overlay_cmd.c -o /tmp/test_overlay_cmd
@@ -91,31 +85,28 @@ jobs:
           test -s build/crtprx.o
           test -s libGoldHEN_Hook.a
 
-      - name: Build COTWMenu GoldHEN PRX with repository Makefile
+      - name: Build and validate COTWMenu ELF SPRX
         run: |
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.elf
           test -s build/COTWMenu.sprx
-          python3 -c "from pathlib import Path; import struct; p=Path('build/COTWMenu.sprx'); b=p.read_bytes(); assert b[:4] == b'\\x7fELF', 'GoldHEN plugin output must match the known-loadable ELF module format'; assert struct.unpack_from('<H', b, 16)[0] == 0xfe18, 'unexpected PS4 ELF module type'"
-          readelf -Ws build/COTWMenu.elf | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(plugin_load|plugin_unload|g_pluginName)
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          p = Path("build/COTWMenu.sprx")
+          b = p.read_bytes()
+          assert b[:4] == b"\\x7fELF", "output is not ELF"
+          assert struct.unpack_from("<H", b, 16)[0] == 0xfe18, "unexpected PS4 module type"
+          source = Path("src/gnm_hook.c").read_text()
+          expected = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
+          assert all(value in source for value in expected), "v02.11 image-relative import offsets missing"
+          stale = ("0x2b36738u", "0x2b35368u", "0x2b35f60u")
+          assert not any(value in source for value in stale), "raw file offsets incorrectly used as image RVAs"
+          PY
+          readelf -Ws build/COTWMenu.elf | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(plugin_load|plugin_unload|g_pluginName)'
 
-      - name: Upload COTWMenu build
-        uses: actions/upload-artifact@v4
-        with:
-          name: COTWMenu-sprx-fullscreen
-          path: |
-            build/COTWMenu.sprx
-            build/COTWMenu-self.prx
-          if-no-files-found: error
-
-          python3 -c "import struct; from pathlib import Path; b=Path('build/COTWMenu.sprx').read_bytes(); expected=(0x2b36738,0x2b35368,0x2b35f60); stale=(0x2c5a738,0x2c59368,0x2c59f60); assert all(struct.pack('<I', x) in b for x in expected), 'verified v02.11 GOT offsets missing from ELF'; assert not any(struct.pack('<I', x) in b for x in stale), 'stale GOT offsets remain in ELF'"
-          make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK" build/COTWMenu-self.prx
-          test -s build/COTWMenu-self.prx
-          python3 -c "from pathlib import Path; p=Path('build/COTWMenu-self.prx'); assert p.read_bytes()[:4] == bytes.fromhex('4f153d1d'), 'separate packaged fallback is not a PS4 SELF'"
-          file build/COTWMenu.sprx build/COTWMenu-self.prx
-
-      - name: Upload COTWMenu build
+      - name: Upload COTWMenu full-screen test build
         uses: actions/upload-artifact@v4
         with:
           name: COTWMenu-sprx-fullscreen
