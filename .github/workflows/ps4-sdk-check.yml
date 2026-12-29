@@ -182,10 +182,10 @@ jobs:
           assert found == set(expected_exports), f"missing GoldHEN callbacks in SCE exports: {set(expected_exports) - found}"
 
           source = Path("src/gnm_hook.c").read_text()
-          expected = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
-          assert all(value in source for value in expected), "v02.11 image-relative import offsets missing"
-          stale = ("0x2b36738u", "0x2b35368u", "0x2b35f60u")
-          assert not any(value in source for value in stale), "raw file offsets incorrectly used as image RVAs"
+          expected = ("0x2b36738u", "0x2b35368u", "0x2b35f60u")
+          assert all(value in source for value in expected), "verified v02.11 SCE r_offset RVAs missing"
+          stale = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
+          assert not any(value in source for value in stale), "SCE r_offset RVAs were incorrectly translated through PT_LOAD"
           PY
 
       - name: Upload COTWMenu full-screen PRX
