@@ -186,6 +186,7 @@ int cotw_pad_worker_start(void)
     }
 
     cotw_menu_init(&g_pad_menu);
+    __atomic_store_n(&g_menu_visible, 0, __ATOMIC_RELEASE);
     g_previous_buttons = 0;
     __atomic_store_n(&g_pad_run, 1, __ATOMIC_RELEASE);
 
