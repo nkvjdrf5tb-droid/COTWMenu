@@ -14,9 +14,9 @@ static cotw_input sample(uint32_t buttons, uint32_t *previous, int visible)
 int main(void)
 {
     uint32_t previous = 0;
-    const uint32_t chord = ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_RIGHT;
+    const uint32_t chord = ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE;
 
-    /* R1 alone is not the menu chord. Adding D-pad Right while held opens it. */
+    /* R1 alone is not the menu chord. Adding Square while held opens it. */
     assert(sample(ORBIS_PAD_BUTTON_R1, &previous, 0) == COTW_INPUT_NONE);
     assert(sample(chord, &previous, 0) == COTW_INPUT_MENU_TOGGLE);
 
