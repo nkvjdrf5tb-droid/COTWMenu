@@ -141,7 +141,7 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
         return 0;
     }
     g_hook_worker_started = 1;
-    final_printf("plugin entry accepted; waiting for exact game process and retrying hook setup. Open chord R1 + D-pad Right.\n");
+    final_printf("plugin entry accepted; waiting for exact game process and retrying hook setup. Open chord R1 + Square.\n");
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                  "COTWMenu plugin entry active; waiting for CUSA08661 v02.11 hooks.\n");
     return 0;
