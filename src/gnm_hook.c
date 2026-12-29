@@ -96,6 +96,14 @@ static int g_pending_target_valid;
 static volatile uint64_t g_last_plain_scan_us;
 static volatile uint64_t g_diag_plain_calls;
 static volatile uint64_t g_diag_plain_scan_ok;
+static volatile uint64_t g_diag_target_base;
+static volatile uint64_t g_diag_video_base;
+static volatile uint64_t g_diag_target_dims;
+static volatile uint64_t g_diag_video_dims;
+static volatile uint64_t g_diag_target_format;
+static volatile uint64_t g_diag_video_format;
+static volatile uint32_t g_diag_display_index;
+static volatile uint32_t g_diag_video_handle;
 
 /* Low-rate runtime evidence for the overlay path. The controller log proves
  * the chord is seen; this file identifies which GPU/flip gate is next failing. */
@@ -112,7 +120,7 @@ static void render_diag_maybe(void)
 {
     uint64_t now = sceKernelGetProcessTime();
     uint64_t last = __atomic_load_n(&g_diag_last_us, __ATOMIC_ACQUIRE);
-    char status[768];
+    char status[1024];
     int32_t fd;
     if (now < last || now - last < 2000000u ||
         !__atomic_compare_exchange_n(&g_diag_last_us, &last, now, 0,
@@ -120,10 +128,13 @@ static void render_diag_maybe(void)
         return;
 
     (void)snprintf(status, sizeof(status),
-        "plain_hook_slots=%u\\nworkload_hook_slots=%u\\nplain_calls=%llu\\nplain_scan_ok=%llu\\n"
-        "flip_calls=%llu\\nscan_ok=%llu\\nvideo_match=%llu\\n"
-        "flip_tail=%llu\\ngpu_prepare=%llu\\nsplice_ok=%llu\\n"
-        "present_ok=%llu\\n",
+        "plain_hook_slots=%u\nworkload_hook_slots=%u\nplain_calls=%llu\nplain_scan_ok=%llu\n"
+        "flip_calls=%llu\nscan_ok=%llu\nvideo_match=%llu\n"
+        "flip_tail=%llu\ngpu_prepare=%llu\nsplice_ok=%llu\n"
+        "present_ok=%llu\ntarget_base=0x%llx\nvideo_base=0x%llx\n"
+        "target_dims=0x%llx\nvideo_dims=0x%llx\n"
+        "target_format=0x%llx\nvideo_format=0x%llx\n"
+        "display_index=%u\nvideo_handle=%u\n",
         (unsigned)g_plain_slot_count,
         (unsigned)g_workload_slot_count,
         (unsigned long long)__atomic_load_n(&g_diag_plain_calls, __ATOMIC_ACQUIRE),
@@ -134,7 +145,15 @@ static void render_diag_maybe(void)
         (unsigned long long)__atomic_load_n(&g_diag_tail_ok, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_prepare_ok, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_splice_ok, __ATOMIC_ACQUIRE),
-        (unsigned long long)__atomic_load_n(&g_diag_present_ok, __ATOMIC_ACQUIRE));
+        (unsigned long long)__atomic_load_n(&g_diag_present_ok, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_target_base, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_video_base, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_target_dims, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_video_dims, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_target_format, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_video_format, __ATOMIC_ACQUIRE),
+        (unsigned)__atomic_load_n(&g_diag_display_index, __ATOMIC_ACQUIRE),
+        (unsigned)__atomic_load_n(&g_diag_video_handle, __ATOMIC_ACQUIRE));
     fd = sceKernelOpen("/data/GoldHEN/COTWMenu_render.txt",
                        0x200 | 0x001 | 0x400, 0777);
     if (fd >= 0) {
@@ -356,6 +375,19 @@ static int video_buffer_matches(const cotw_pm4_target *target,
 
     if (!target || !g_target_mutex_ready) return 0;
     (void)scePthreadMutexLock(&g_target_mutex);
+    __atomic_store_n(&g_diag_target_base, target->base_address, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_video_base,
+        display_index < g_video_buffer_count ? g_video_buffers[display_index] : 0,
+        __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_target_dims,
+        ((uint64_t)target->height << 32) | target->width, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_video_dims,
+        ((uint64_t)g_video_attr.height << 32) | g_video_attr.width,
+        __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_target_format, target->regs[4], __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_video_format, g_video_attr.format, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_display_index, display_index, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_diag_video_handle, video_handle, __ATOMIC_RELEASE);
     /* Known PS4 VideoOut scanout formats: A8B8G8R8_SRGB (0x80002200),
      * A8R8G8B8_SRGB (0x80000000), and A2R10G10B10_SRGB (0x88000000).
      * Match exact values; don't accept a broad mask that could alias another format. */
