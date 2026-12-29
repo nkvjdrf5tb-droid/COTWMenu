@@ -208,15 +208,9 @@ int cotw_overlay_gpu_append_tail(void *dcb, uint32_t *size,
         if (slot_dcb == (uint8_t *)dcb) {
             volatile uint64_t *marker =
                 (volatile uint64_t *)(slot_dcb + OVL_MARKER_OFFSET);
-            if (*size > OVL_MARKER_OFFSET ||
-                tail_bytes > OVL_MARKER_OFFSET - *size ||
-                6u * sizeof(uint32_t) >
-                    OVL_MARKER_OFFSET - *size - tail_bytes)
-                return 0;
-            memcpy(slot_dcb + *size, tail, tail_bytes);
-            *size += tail_bytes;
-            if (!cotw_overlay_append_completion_marker(
-                    (uint32_t *)slot_dcb, size, OVL_MARKER_OFFSET, marker))
+            if (!cotw_overlay_append_completion_before_tail(
+                    (uint32_t *)slot_dcb, size, OVL_MARKER_OFFSET,
+                    marker, tail, tail_bytes))
                 return 0;
             cache_writeback_invalidate(slot_dcb, *size);
             return 1;
