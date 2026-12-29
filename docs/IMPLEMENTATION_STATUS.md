@@ -11,7 +11,7 @@
 - Static analysis of the supplied v02.11 EBOOT's SCE jump-relocation table, yielding version-gated GOT offsets that are checked against resolved system exports before patching.
 - Version-gated hooks for GNM flip submission, pad reads, and VideoOut buffer registration. The overlay path verifies that the scanned target matches the buffer selected for the pending flip.
 - Flip-tail parser and tested submit-array splice helper. The game's final flip packet is moved after the overlay DCB; original game DCB bytes are not modified.
-- R1 + Square menu toggle and controller navigation. When the pad import hook is available, menu controls are consumed before the game receives that pad sample.
+- R1 + D-pad Right menu toggle and controller navigation. The independent pad poller remains active alongside the optional game pad-import hook; the hook consumes menu controls before the game receives that sample.
 - Fur seed calculation, 127-species/gender probability lookup, and deterministic rare-seed generation from a separate MIT-licensed vendor-scanner reverse-engineering project; compatibility with PS4 v02.11 is not yet confirmed.
 - A bounds-checked population-vector transformer that preserves feature-modified/scripted records, plus a version- and signature-gated reserve-deserializer hook for opt-in rare-fur seeds and one experimental male Grey Wolf Great One flag per reserve.
 - Host regression tests for the menu model, controller input, VOV renderer, PM4 scanner/flip-tail parser, ELF relocations, overlay DCB builder, DCB splice helper, fur tables, and population transformer.
