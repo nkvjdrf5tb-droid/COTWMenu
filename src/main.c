@@ -62,9 +62,11 @@ static void *hook_worker_main(void *arg)
             if (gpu_rc == 0)
                 hook_rc = cotw_gnm_hook_install();
 
-            /* GNM submit and VideoOut registration are both mandatory for
-             * an actual overlay. Tear down partial hooks and retry later. */
-            if (hook_rc >= 0 && (hook_rc & 5) == 5) {
+            /* GNM submit, VideoOut registration, and the pad-read hook
+             * are all required for a usable full-screen menu. Without the
+             * pad hook, polling can display the menu but cannot consume input
+             * from the game. Tear down partial hooks and retry later. */
+            if (hook_rc >= 0 && (hook_rc & 7) == 7) {
                 if (hook_rc & 1)
                     population_rc = cotw_population_hook_install();
                 cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
@@ -72,9 +74,7 @@ static void *hook_worker_main(void *arg)
                 final_printf("overlay hooks ready: hooks=%d animal_hook=%d after %u retries\n",
                              hook_rc, population_rc, attempts);
                 write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
-                             (hook_rc & 2)
-                               ? "COTWMenu active; GNM and VideoOut hooks ready; PAD hook active.\n"
-                               : "COTWMenu active; GNM and VideoOut hooks ready; PAD hook unavailable.\n");
+                             "COTWMenu active; GNM, VideoOut, and PAD hooks ready.\n");
                 break;
             }
 
