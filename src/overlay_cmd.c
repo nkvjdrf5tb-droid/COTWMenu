@@ -222,19 +222,33 @@ int cotw_overlay_append_completion_before_tail(
     volatile uint64_t *marker, const void *tail, uint32_t tail_bytes)
 {
     const uint32_t completion_bytes = 6u * sizeof(uint32_t);
+    uint32_t pad_bytes;
+    uint32_t *pad;
     if (!dcb || !size || !marker || !tail || !tail_bytes ||
         (tail_bytes & 3u) || (*size & 3u) ||
-        *size > capacity_bytes ||
-        completion_bytes > capacity_bytes - *size ||
-        tail_bytes > capacity_bytes - *size - completion_bytes)
+        *size > capacity_bytes)
         return 0;
 
-    /* The EOP retires the compositor work. PrepareFlip must then be the final
+    /* GNM command buffers are 32-byte sized. The final 64-dword PrepareFlip
+     * packet is itself 32-byte aligned, so pad the compositor prefix before
+     * the EOP until the complete DCB (including the tail) is 32-byte sized. */
+    pad_bytes = (uint32_t)(0u - (*size + completion_bytes + tail_bytes)) & 31u;
+    if (completion_bytes > capacity_bytes - *size ||
+        pad_bytes > capacity_bytes - *size - completion_bytes ||
+        tail_bytes > capacity_bytes - *size - completion_bytes - pad_bytes)
+        return 0;
+
+    pad = dcb + (*size / sizeof(uint32_t));
+    for (uint32_t i = 0; i < pad_bytes / sizeof(uint32_t); ++i)
+        pad[i] = 0x80000000u; /* Type-2 NOP */
+    *size += pad_bytes;
+
+    /* The EOP retires compositor work. PrepareFlip must remain the final
      * 64 dwords, because the GNM driver searches only at that exact location. */
     if (!cotw_overlay_append_completion_marker(
             dcb, size, capacity_bytes, marker))
         return 0;
     memcpy((uint8_t *)dcb + *size, tail, tail_bytes);
     *size += tail_bytes;
-    return 1;
+    return (*size & 31u) == 0u;
 }
