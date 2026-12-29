@@ -81,13 +81,12 @@ static int valid_target(const cotw_pm4_target *target)
 int cotw_overlay_build_dcb(const cotw_pm4_target *target,
                            const uint8_t *palette, const uint8_t *pixels,
                            uint32_t *table, const uint32_t *shader,
-                           volatile uint64_t *completion_marker,
                            uint32_t *dcb, uint32_t *out_size)
 {
     uint64_t table_address, shader_address, target_bytes;
     uint32_t *p, x0, y0, scale, dispatch_x, dispatch_y;
     if (!valid_target(target) || !palette || !pixels || !table ||
-        !shader || !completion_marker || !dcb || !out_size ||
+        !shader || !dcb || !out_size ||
         !overlay_viewport(target, &x0, &y0, &scale,
                           &dispatch_x, &dispatch_y))
         return 0;
@@ -189,14 +188,31 @@ int cotw_overlay_build_dcb(const cotw_pm4_target *target,
     *p++ = 0;
     *p++ = 0x0Au;
 
+    *out_size = (uint32_t)((uintptr_t)p - (uintptr_t)dcb);
+    return 1;
+}
+
+
+int cotw_overlay_append_completion_marker(uint32_t *dcb, uint32_t *size,
+                                          uint32_t capacity_bytes,
+                                          volatile uint64_t *marker)
+{
+    uint32_t *p;
+    uintptr_t address;
+    const uint32_t packet_bytes = 6u * sizeof(uint32_t);
+
+    if (!dcb || !size || !marker || (*size & 3u) ||
+        *size > capacity_bytes || packet_bytes > capacity_bytes - *size)
+        return 0;
+
+    address = (uintptr_t)marker;
+    p = dcb + (*size / sizeof(uint32_t));
     *p++ = PKT3(0x47, 5, 0);
     *p++ = 0x528u;
-    *p++ = (uint32_t)(uintptr_t)completion_marker;
-    *p++ = 0x60000000u |
-           ((uint32_t)((uintptr_t)completion_marker >> 32) & 0xFFFFu);
+    *p++ = (uint32_t)address;
+    *p++ = 0x60000000u | ((uint32_t)(address >> 32) & 0xFFFFu);
     *p++ = 1u; /* nonzero EOP completion value; zero means still in flight */
     *p++ = 0;
-
-    *out_size = (uint32_t)((uintptr_t)p - (uintptr_t)dcb);
+    *size += packet_bytes;
     return 1;
 }
