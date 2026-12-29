@@ -73,7 +73,7 @@ int main(void)
     /* The GNM driver requires PrepareFlip to occupy the final 64 dwords.
      * The completion EOP must precede that packet, never follow it. */
     {
-        uint32_t ordered_dcb[128] = {0};
+        uint32_t ordered_dcb[160] = {0};
         uint32_t flip_tail[64] = {0};
         uint32_t ordered_size = 63u * sizeof(uint32_t);
         volatile uint64_t ordered_marker = 0;
