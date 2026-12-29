@@ -114,10 +114,11 @@ static void render_diag_maybe(void)
         return;
 
     (void)snprintf(status, sizeof(status),
-        "plain_calls=%llu\\nplain_scan_ok=%llu\\n"
+        "plain_hook_slots=%u\\nplain_calls=%llu\\nplain_scan_ok=%llu\\n"
         "flip_calls=%llu\\nscan_ok=%llu\\nvideo_match=%llu\\n"
         "flip_tail=%llu\\ngpu_prepare=%llu\\nsplice_ok=%llu\\n"
         "present_ok=%llu\\n",
+        (unsigned)g_plain_slot_count,
         (unsigned long long)__atomic_load_n(&g_diag_plain_calls, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_plain_scan_ok, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_flip_calls, __ATOMIC_ACQUIRE),
