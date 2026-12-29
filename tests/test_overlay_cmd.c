@@ -70,6 +70,28 @@ int main(void)
     assert(dcb[65] == (uint32_t)(uintptr_t)&marker);
     assert(dcb[67] == 1u && dcb[68] == 0u);
 
+    /* The GNM driver requires PrepareFlip to occupy the final 64 dwords.
+     * The completion EOP must precede that packet, never follow it. */
+    {
+        uint32_t ordered_dcb[128] = {0};
+        uint32_t flip_tail[64] = {0};
+        uint32_t ordered_size = 63u * sizeof(uint32_t);
+        volatile uint64_t ordered_marker = 0;
+        memcpy(ordered_dcb, dcb, ordered_size);
+        flip_tail[0] = 0xC03E1000u;
+        flip_tail[1] = 0x68750777u;
+        flip_tail[63] = 0xA5A5A5A5u;
+        assert(cotw_overlay_append_completion_before_tail(
+            ordered_dcb, &ordered_size, sizeof(ordered_dcb),
+            &ordered_marker, flip_tail, sizeof(flip_tail)) == 1);
+        assert(ordered_size == (63u + 6u + 64u) * sizeof(uint32_t));
+        assert(ordered_dcb[63] == 0xC0044700u); /* EOP first */
+        assert(ordered_dcb[69] == 0xC03E1000u); /* PrepareFlip begins */
+        assert(ordered_dcb[70] == 0x68750777u);
+        assert(ordered_dcb[ordered_size / 4u - 1u] == 0xA5A5A5A5u);
+        assert(ordered_dcb[ordered_size / 4u - 64u] == 0xC03E1000u);
+    }
+
     /* 720p selects a 1.75x source step and centers the 1072px source panel. */
     target.width = 1280u;
     target.height = 720u;
