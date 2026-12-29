@@ -1,38 +1,73 @@
 # Player profile v02.11 research
 
-The supplied EBOOT contains the `PlayerProfileData_22` type name and a
-type-hash dispatch branch that invokes a type-specific copy routine at RVA
-`0x0011900A0`. The routine copies a 0xC0-byte prefix, then additional 0x1000-byte
-and 0x200-byte blocks plus dynamic vectors; the full object is substantially
-larger than 0xC0. The copy itself does not prove destination ownership or
-lifetime.
+## Confirmed serialized schema
 
-Additional EBOOT UI/property code references several member-name strings and
-reads values from candidate profile-related objects:
+The saved ADF v4 exports identify the root as `PlayerProfileData_22`.
+The root type hash observed in the v02.11 EBOOT dispatch is `0x94210B1F`.
+The ADF schema records these serialized offsets:
+
+| Field | ADF serialized offset |
+|---|---:|
+| Level | `0x0C` |
+| XP | `0x10` |
+| SkillPoints | `0x14` |
+| PerkPoints | `0x18` |
+| Cash | `0x9C` |
+| WeaponLevel array slot | `0xA0` |
+| WeaponScore array slot | `0xB0` |
+| EquipmentUnlocked array slot | `0xC0` |
+
+These offsets describe the serialized ADF byte stream only. They are not
+runtime C++ object offsets, live addresses, or proof of the element types,
+capacity, or contents of the runtime vectors.
+
+## Runtime EBOOT observations
+
+The v02.11 EBOOT contains the `PlayerProfileData_22` type name and a
+type-hash dispatch branch that invokes a type-specific copy routine at RVA
+`0x0011900A0`. The routine copies a 0xC0-byte prefix, then additional
+0x1000-byte and 0x200-byte blocks plus dynamic vectors. The full object is
+substantially larger than 0xC0. The copy itself does not prove destination
+ownership, object lifetime, or that the serialized layout matches the runtime
+object.
+
+Separate EBOOT UI/property code references member-name strings and reads values
+from candidate profile-related objects:
 
 | Member name | Observed read offset | Confidence |
 |---|---:|---|
-| `m_Money` | `+0x0C` | Direct property-read sequence |
-| `m_Experience` | `+0xA0` | Direct property-read sequence |
-| `m_SkillPoints` | `+0x18` | Direct property-read sequence |
+| `m_Money` | `+0x0C` | Direct property-read sequence; root object not proven |
+| `m_Experience` | `+0xA0` | Direct property-read sequence; root object not proven |
+| `m_SkillPoints` | `+0x18` | Direct property-read sequence; root object not proven |
 | `m_PerkPoints` | unresolved | Property name found; backing object/offset not isolated |
 | `m_Level` | unresolved | Property name found; backing object/offset not isolated |
 | `m_Cash` | unresolved | Separate property name; backing object/offset not isolated |
 
-The v02.11 profile-copy target is at RVA `0x0011900A0`, called from the
-`PlayerProfileData_22` dispatch path at RVA `0x00109DA7F`. The hook verifies the
-exact callsite bytes and function prologue before installing a trampoline.
-After the original copy completes, it checks that the destination prefix is
-read/write and applies only user-enabled minimum targets:
+These property-read offsets must not be conflated with the ADF offsets above.
+The candidate runtime object and its relationship to the deserialized
+`PlayerProfileData_22` root have not been established.
 
-- Money at `+0x0C` raised to 1,000,000.
-- Experience at `+0xA0` raised to 1,000,000.
-- Skill points at `+0x18` raised to 99.
+## Current implementation status
 
-The updates are idempotent (they never lower a higher existing value), default
-off, and applied only to the copied profile object. Perk points, level, and the
-separate `m_Cash` property remain unresolved and are not modified. If the
-CUSA08661/02.11 checks fail, the profile hook remains inactive and the player
-menu reports it as not ready. The hook is compiled into the PRX but still needs
-PS4 hardware validation. These are member offsets inside the checked copy
-object, not standalone process addresses.
+No player-profile runtime hook is enabled or linked into the installable PRX.
+The earlier experimental hook was removed from the build because it treated
+serialized ADF offsets as runtime object offsets. That was not sufficiently
+verified and could have corrupted player data.
+
+The remaining `profile_data.c` helpers are offline-only scalar test helpers.
+They are not linked into the PRX and do not read or write the live game profile.
+The menu therefore reports player boosts and weapon unlocks as unavailable.
+
+## Required work before enabling player actions
+
+1. Trace the v02.11 copy routine's full destination layout, including dynamic
+   vector ownership, lengths, and element types.
+2. Establish the lifetime of the destination object after the copy returns.
+3. Correlate runtime members with the ADF schema without assuming offsets match.
+4. Verify the exact runtime `EquipmentUnlocked` vector representation and
+   authoritative weapon IDs before any unlock write.
+5. Add bounds-checked host fixtures and signature/version checks, then validate
+   on the target PS4 with a backed-up save.
+
+Do not implement player boosts or weapon unlocks from ADF serialized offsets
+alone. Never reuse offsets from older game versions.
