@@ -14,7 +14,7 @@ int main(void)
     assert(cotw_menu_build_view(&state, &view) == 1);
     assert(strcmp(view.title, "THE HUNTER") == 0);
     assert(strcmp(view.section, "ANIMALS") == 0);
-    assert(strcmp(view.status, "R1 + D-PAD RIGHT OPEN / CLOSE") == 0);
+    assert(strcmp(view.status, "R1 + SQUARE OPEN / CLOSE") == 0);
     assert(strcmp(view.hints, "L1/R1 PAGE | UP/DOWN | X TOGGLE | O BACK") == 0);
     assert(view.show_fps == 0);
     assert(view.full_screen == 1);
