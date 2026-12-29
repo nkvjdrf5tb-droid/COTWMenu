@@ -31,8 +31,11 @@ The renderer reference solves the generic overlay problem; it does not provide C
 The splice point is now matched to the public `Faultz/libpsrender` GNM path:
 the final DCB must end in a 64-dword packet with header `0xC03E1000`, and
 word 1 must be one of `0x68750777`, `0x68750778`, `0x68750780`, or
-`0x68750781`. The overlay DCB carries those final 64 dwords after its draw
-commands, and the original final DCB is truncated before the packet. This
+`0x68750781`. The overlay DCB carries those final 64 dwords after its compositor
+commands. Its GPU completion EOP is inserted before the copied PrepareFlip
+packet, so the required 64-dword packet remains at the very end of the final
+DCB; placing the EOP after it makes the driver reject the submit and can hang
+the game. The original final DCB is truncated before the packet. This
 avoids guessing a variable-length PM4 packet boundary. If the signature is
 absent, the original submit is forwarded unchanged.
 Reference implementation: https://github.com/Faultz/libpsrender/blob/main/libpsrender/source/renderer/render_context.cpp
