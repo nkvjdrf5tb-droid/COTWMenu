@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -33,27 +32,6 @@ static void write_marker(const char *path, const char *message)
     } else {
         final_printf("marker open failed: %s (0x%08x)\n", path, fd);
     }
-}
-
-/* Send a real PS4 ShellUI toast; the status marker above is only a file. */
-static int send_loaded_notification(void)
-{
-    OrbisNotificationRequest request;
-    int rc;
-
-    memset(&request, 0, sizeof(request));
-    request.type = NotificationRequest;
-    request.unk3 = 0;
-    request.useIconImageUri = 1;
-    request.targetId = -1;
-    (void)snprintf(request.iconUri, sizeof(request.iconUri),
-                   "cxml://psnotification/tex_icon_system");
-    (void)snprintf(request.message, sizeof(request.message),
-                   "COTWMenu plugin entry reached");
-
-    rc = sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
-    final_printf("loaded notification result: %d\\n", rc);
-    return rc;
 }
 
 /*
@@ -137,9 +115,6 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
     int thread_rc;
     (void)argc;
     (void)argv;
-
-    /* Confirm GoldHEN reached plugin_load independently of game-hook success. */
-    (void)send_loaded_notification();
 
     pad_rc = cotw_pad_worker_start();
     if (pad_rc != 0) {
