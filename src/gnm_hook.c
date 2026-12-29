@@ -397,14 +397,15 @@ static int32_t gnm_submit_flip_hook(
     /* If this flip DCB has no scene target, use the most recent read-only
      * capture from the game's ordinary render submit. Consume it once so a
      * stale backbuffer is never reused for a later display index. */
-    if (original && !have_target && cotw_pad_worker_menu_visible() &&
-        g_target_mutex_ready) {
+    if (original && cotw_pad_worker_menu_visible() && g_target_mutex_ready) {
         (void)scePthreadMutexLock(&g_target_mutex);
-        if (g_pending_target_valid) {
+        if (!have_target && g_pending_target_valid) {
             target = g_pending_target;
             have_target = 1;
-            g_pending_target_valid = 0;
         }
+        /* A pending capture belongs to this flip only, whether the flip DCB
+         * supplied a newer target or the observer supplied the fallback. */
+        g_pending_target_valid = 0;
         (void)scePthreadMutexUnlock(&g_target_mutex);
     }
 
