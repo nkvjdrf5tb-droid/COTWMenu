@@ -90,14 +90,14 @@ jobs:
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
           test -s build/COTWMenu.elf
+          test -s build/COTWMenu.oelf
           test -s build/COTWMenu.sprx
           python3 - <<'PY'
           from pathlib import Path
           import struct
           p = Path("build/COTWMenu.sprx")
           b = p.read_bytes()
-          assert b[:4] == bytes.fromhex("7f454c46"), "output is not ELF"
-          assert struct.unpack_from("<H", b, 16)[0] == 0xfe18, "unexpected PS4 module type"
+          assert b[:4] == bytes.fromhex("4f153d1d"), "output is not a packaged PS4 SELF PRX"
           source = Path("src/gnm_hook.c").read_text()
           expected = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
           assert all(value in source for value in expected), "v02.11 image-relative import offsets missing"
