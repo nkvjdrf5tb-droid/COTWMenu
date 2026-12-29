@@ -91,25 +91,28 @@ The supplied EBOOT was parsed as a retail `ET_SCE_EXEC_ASLR` ELF. Its SHA-256
 is `9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2`.
 The SCE dynamic string/symbol/jump-relocation tables identify these imports:
 
-| Function | NID | Symbol index | `R_X86_64_JUMP_SLOT` file offset |
+| Function | NID | Symbol index | `R_X86_64_JUMP_SLOT` `r_offset` (image-relative RVA) |
 |---|---|---:|---:|
 | `scePadReadState` | `YndgXqQVV7c` | 329 | `0x2b35368` |
 | `sceVideoOutRegisterBuffers` | `w3BY+tAEiQY` | 375 | `0x2b35f60` |
 | `sceGnmSubmitAndFlipCommandBuffers` | `xbxNatawohc` | 109 | `0x2b36738` |
 
-All three relocations are type 7 (JUMP_SLOT). Their file offsets fall in the
-third PT_LOAD's BSS-backed extent. That PT_LOAD has file offset
-`0x2adc000`, virtual address `0x2c00000`, and memory size `0x3006c1`.
-Applying `p_vaddr + (r_offset - p_offset)` gives image-relative GOT slots:
+All three relocations are type 7 (JUMP_SLOT). In an ELF dynamic relocation,
+`r_offset` is already the image-relative virtual address of the relocation
+target; it is not a file offset. Each value falls inside the PT_SCE_RELRO
+virtual-address range, confirming that these are the runtime GOT RVAs:
 
-- Pad read: `0x2c59368`
-- VideoOut buffer registration: `0x2c59f60`
-- GNM submit/flip: `0x2c5a738`
+- Pad read: `0x2b35368`
+- VideoOut buffer registration: `0x2b35f60`
+- GNM submit/flip: `0x2b36738`
 
-The runtime hook uses only these version-gated offsets and additionally requires
-each loaded GOT value to equal the corresponding resolved system export before
-patching it. A mismatch fails closed; the offsets are not generalized to other
-game versions or EBOOT hashes.
+For locating the corresponding bytes in the on-disk EBOOT only, translate
+through PT_SCE_RELRO using
+`file_offset = p_offset + (r_offset - p_vaddr)`. That file-offset conversion
+must not be applied to the runtime hook address. The plugin adds each
+`r_offset` directly to `sys_sdk_proc_info`'s image base. A mismatch against
+the resolved system export fails closed; the RVAs are not generalized to
+other game versions or EBOOT hashes.
 
 
 **Analyzed EBOOT SHA-256:** `9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2` (the user-supplied CUSA08661 02.11 binary).
