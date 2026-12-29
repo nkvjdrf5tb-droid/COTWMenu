@@ -330,6 +330,8 @@ static int32_t gnm_submit_flip_hook(
         : -1;
     if (overlay_prepared && result < 0)
         cotw_overlay_gpu_cancel(prepared_overlay_dcb);
+    else if (overlay_prepared && result == 0)
+        cotw_overlay_gpu_note_presented();
 
     __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     return result;
