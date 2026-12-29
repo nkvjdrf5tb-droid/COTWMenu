@@ -247,6 +247,11 @@ void cotw_pad_worker_process(OrbisPadData *data)
     }
 }
 
+int cotw_pad_worker_menu_visible(void)
+{
+    return __atomic_load_n(&g_menu_visible, __ATOMIC_ACQUIRE) != 0;
+}
+
 int cotw_pad_worker_snapshot(cotw_menu_state *out_state)
 {
     if (!out_state || !g_menu_mutex_ready) return -1;
