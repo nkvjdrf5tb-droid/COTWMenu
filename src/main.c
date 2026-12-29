@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <Common.h>
 #include "menu_model.h"
@@ -32,6 +33,24 @@ static void write_marker(const char *path, const char *message)
     } else {
         final_printf("marker open failed: %s (0x%08x)\n", path, fd);
     }
+}
+
+static void write_hook_status(unsigned attempts, int gpu_rc, int hook_rc,
+                              const struct proc_info *info)
+{
+    char status[512];
+    (void)snprintf(status, sizeof(status),
+        "COTWMenu diagnostic\nattempt=%u\ngpu_rc=%d\nhook_rc=%d\n"
+        "titleid=%s\nversion=%s\nbase=0x%llx\n"
+        "hook_bits: GNM=%d PAD=%d VIDEOOUT=%d\n",
+        attempts, gpu_rc, hook_rc,
+        info ? info->titleid : "(null)",
+        info ? info->version : "(null)",
+        (unsigned long long)(info ? info->base_address : 0),
+        hook_rc >= 0 ? (hook_rc & 1) != 0 : 0,
+        hook_rc >= 0 ? (hook_rc & 2) != 0 : 0,
+        hook_rc >= 0 ? (hook_rc & 4) != 0 : 0);
+    write_marker("/data/GoldHEN/COTWMenu_status.txt", status);
 }
 
 /*
@@ -89,10 +108,12 @@ static void *hook_worker_main(void *arg)
         }
 
         ++attempts;
-        if ((attempts % 10u) == 1u)
+        if ((attempts % 10u) == 1u) {
             final_printf("waiting for CUSA08661 v02.11: attempt=%u gpu=%d hooks=%d title=%s version=%s base=0x%llx\n",
                          attempts, gpu_rc, hook_rc, info.titleid, info.version,
                          (unsigned long long)info.base_address);
+            write_hook_status(attempts, gpu_rc, hook_rc, &info);
+        }
         sceKernelUsleep(1000000);
     }
 
