@@ -24,9 +24,6 @@ build/main.o: src/main.c src/menu_model.h src/pad_input.h src/pad_worker.h src/o
 build/fur_seed.o: src/fur_seed.c src/fur_seed.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
-: src/profile_data.c src/profile_data.h src/weapon_hashes.h | build
-	$(CC) $(CFLAGS) -o $@ $<
-
 build/fur_tables.o: src/fur_tables.c src/fur_tables.h src/fur_seed.h | build
 	$(CC) $(CFLAGS) -o $@ $<
 
