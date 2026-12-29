@@ -16,19 +16,19 @@ static const cotw_menu_entry animal_entries[] = {
 };
 
 static const cotw_menu_entry player_entries[] = {
-    ENTRY_TOGGLE("Money boost (1M)", 0),
-    ENTRY_TOGGLE("XP boost (1M)", 0),
-    ENTRY_TOGGLE("Skill points (99)", 0),
-    ENTRY_ACTION("Perk points"),
-    ENTRY_INFO("Profile hook: version-gated")
+    ENTRY_INFO("Money boost: not wired"),
+    ENTRY_INFO("XP boost: not wired"),
+    ENTRY_INFO("Skill points: not wired"),
+    ENTRY_INFO("Perk points: not wired"),
+    ENTRY_INFO("Profile layout needs runtime proof")
 };
 
 static const cotw_menu_entry weapon_entries[] = {
-    ENTRY_TOGGLE("Unlock all weapons (shop)", 0),
-    ENTRY_INFO("Adds 137 weapon unlocks; buy them in store"),
-    ENTRY_ACTION("Unlock ammunition"),
-    ENTRY_ACTION("Unlock equipment"),
-    ENTRY_INFO("Ammo and equipment actions not wired")
+    ENTRY_INFO("Weapon unlocks: not wired"),
+    ENTRY_INFO("Ammo unlocks: not wired"),
+    ENTRY_INFO("Equipment unlocks: not wired"),
+    ENTRY_INFO("Shop item IDs need PS4 proof"),
+    ENTRY_INFO("No profile changes are applied")
 };
 
 static const cotw_menu_entry settings_entries[] = {
