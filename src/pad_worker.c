@@ -5,7 +5,6 @@
 #include <orbis/UserService.h>
 #include "pad_worker.h"
 #include "pad_input.h"
-#include "profile_hook.h"
 
 typedef int32_t (*get_user_fn)(int32_t *);
 typedef int32_t (*get_pad_handle_fn)(int32_t, uint32_t, uint32_t);
@@ -136,7 +135,6 @@ static void *pad_worker_main(void *arg)
                     (void)cotw_menu_input(&g_pad_menu, input);
                 (void)scePthreadMutexUnlock(&g_menu_mutex);
                 if (input != COTW_INPUT_NONE)
-                    cotw_profile_hook_poll();
             } else if (++read_failures > 375) {
                 pad_handle = -1;
                 read_failures = 0;
@@ -195,15 +193,6 @@ void cotw_pad_worker_set_animal_hook_ready(int ready)
     (void)scePthreadMutexUnlock(&g_menu_mutex);
 }
 
-void cotw_pad_worker_set_profile_hook_ready(int ready)
-{
-    if (!g_menu_mutex_ready)
-        return;
-    (void)scePthreadMutexLock(&g_menu_mutex);
-    g_pad_menu.profile_hook_ready = ready ? 1u : 0u;
-    (void)scePthreadMutexUnlock(&g_menu_mutex);
-}
-
 void cotw_pad_worker_process(OrbisPadData *data)
 {
     cotw_input input;
@@ -220,7 +209,6 @@ void cotw_pad_worker_process(OrbisPadData *data)
         (void)cotw_menu_input(&g_pad_menu, input);
     (void)scePthreadMutexUnlock(&g_menu_mutex);
     if (input != COTW_INPUT_NONE)
-        cotw_profile_hook_poll();
 
     /* Consume every gameplay control while the full-screen menu is open.
      * The open/close chord frame is consumed too, so it never leaks to game. */
