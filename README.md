@@ -5,7 +5,7 @@ PS4 plugin project for **theHunter: Call of the Wild**.
 - Target title ID: `CUSA08661`
 - Target game version: `02.11`
 - Console environment: PS4 14.05 / GoldHEN 2.4b19.x
-- Intended plugin filename: `COTWMenu.prx`
+- Intended plugin filename: `COTWMenu.sprx`
 
 ## Current implementation
 
@@ -17,4 +17,4 @@ Opt-in rare-fur and experimental one-Great-One-male-wolf-per-reserve actions are
 
 ## Build
 
-GitHub Actions builds the GoldHEN PRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. The CI artifact is a development build, not a hardware-validated release.
+GitHub Actions builds the GoldHEN PRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. The CI artifact is named `COTWMenu.sprx` to match the GoldHEN `plugins.ini` entry. It is a development build, not a hardware-validated release.
