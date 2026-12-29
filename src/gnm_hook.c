@@ -13,17 +13,19 @@
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
 #define COTW_TARGET_VERSION "02.11"
-/* Image-relative virtual addresses derived from the exact v02.11 EBOOT.
- * The relocation file offsets are 0x2b36738 / 0x2b35368 / 0x2b35f60.
- * They reside in the PT_LOAD segment whose p_offset is 0x2adc000 and
- * p_vaddr is 0x2c00000, so runtime image RVAs are 0x2c5a738 /
- * 0x2c59368 / 0x2c59f60. Add these RVAs to sys_sdk_proc_info's image base.
+/* Image-relative GOT RVAs from the exact CUSA08661 v02.11 EBOOT.
+ * The SCE JMPREL r_offset values are already image-relative virtual
+ * addresses: 0x2b36738 / 0x2b35368 / 0x2b35f60. They are validated
+ * against PT_SCE_RELRO by tools/verify_eboot_offsets.py. The separate
+ * on-disk file offsets are computed from PT_SCE_RELRO p_offset/p_vaddr;
+ * do not translate r_offset through PT_LOAD a second time.
+ * Add these RVAs directly to sys_sdk_proc_info's image base.
  * EBOOT SHA-256:
  * 9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2.
  */
-#define COTW_GNM_SUBMIT_GOT_OFFSET 0x2c5a738u
-#define COTW_PAD_READ_GOT_OFFSET 0x2c59368u
-#define COTW_VIDEO_REGISTER_GOT_OFFSET 0x2c59f60u
+#define COTW_GNM_SUBMIT_GOT_OFFSET 0x2b36738u
+#define COTW_PAD_READ_GOT_OFFSET 0x2b35368u
+#define COTW_VIDEO_REGISTER_GOT_OFFSET 0x2b35f60u
 
 #define COTW_MAIN_IMAGE_SCAN_LIMIT (256u * 1024u * 1024u)
 #define COTW_MAX_GNM_IMPORTS 8u
