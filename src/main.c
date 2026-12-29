@@ -16,7 +16,12 @@
 attr_public const char *g_pluginName = "COTWMenu";
 attr_public const char *g_pluginDesc = "COTWMenu full-screen menu foundation";
 attr_public const char *g_pluginAuth = "COTWMenu project";
-attr_public uint32_t g_pluginVersion = 0x00000200;
+attr_public uint32_t g_pluginVersion = 0x00000201;
+
+static OrbisPthread g_hook_thread;
+static volatile int g_hook_worker_run;
+static int g_hook_worker_started;
+static volatile int g_hooks_ready;
 
 static void write_marker(const char *path, const char *message)
 {
@@ -30,40 +35,111 @@ static void write_marker(const char *path, const char *message)
     }
 }
 
-int32_t attr_public plugin_load(int32_t argc, const char *argv[])
+/*
+ * GoldHEN may invoke plugin_load before the target game has finished
+ * publishing proc_info and its import table. A one-shot hook attempt at
+ * plugin_load time permanently misses that window. Keep the controller
+ * observer alive and retry until the exact game build is ready or the
+ * plugin is unloaded.
+ */
+static void *hook_worker_main(void *arg)
 {
-    int pad_rc, gpu_rc = -1, hook_rc = -1, population_rc = -1;
-    (void)argc;
-    (void)argv;
-    pad_rc = cotw_pad_worker_start();
-    if (pad_rc == 0) {
-        gpu_rc = cotw_overlay_gpu_init();
-        if (gpu_rc == 0)
-            hook_rc = cotw_gnm_hook_install();
-        if (hook_rc >= 0 && (hook_rc & 1) != 0)
-            population_rc = cotw_population_hook_install();
-        cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
-        /* GNM submit + VideoOut registration are required for the overlay.
-         * Pad interception is optional: the worker can still read controls,
-         * but game input may not be suppressed if that import cannot be hooked. */
-        if (hook_rc < 0 || (hook_rc & 5) != 5) {
-            cotw_population_hook_remove();
-            cotw_gnm_hook_remove();
+    unsigned attempts = 0;
+    (void)arg;
+
+    while (__atomic_load_n(&g_hook_worker_run, __ATOMIC_ACQUIRE)) {
+        struct proc_info info;
+        int gpu_rc = -1;
+        int hook_rc = -1;
+        int population_rc = -1;
+
+        memset(&info, 0, sizeof(info));
+        if (sys_sdk_proc_info(&info) == 0 &&
+            strcmp(info.titleid, "CUSA08661") == 0 &&
+            strcmp(info.version, "02.11") == 0 &&
+            info.base_address != 0) {
+            gpu_rc = cotw_overlay_gpu_init();
+            if (gpu_rc == 0)
+                hook_rc = cotw_gnm_hook_install();
+
+            /* GNM submit and VideoOut registration are both mandatory for
+             * an actual overlay. Tear down partial hooks and retry later. */
+            if (hook_rc >= 0 && (hook_rc & 5) == 5) {
+                if (hook_rc & 1)
+                    population_rc = cotw_population_hook_install();
+                cotw_pad_worker_set_animal_hook_ready(population_rc == 1);
+                __atomic_store_n(&g_hooks_ready, 1, __ATOMIC_RELEASE);
+                final_printf("overlay hooks ready: hooks=%d animal_hook=%d after %u retries\n",
+                             hook_rc, population_rc, attempts);
+                write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
+                             (hook_rc & 2)
+                               ? "COTWMenu active; GNM and VideoOut hooks ready; PAD hook active.\n"
+                               : "COTWMenu active; GNM and VideoOut hooks ready; PAD hook unavailable.\n");
+                break;
+            }
+
+            if (hook_rc >= 0)
+                cotw_gnm_hook_remove();
             if (gpu_rc == 0)
                 cotw_overlay_gpu_shutdown();
-            cotw_pad_worker_stop();
         }
+
+        ++attempts;
+        if ((attempts % 10u) == 1u)
+            final_printf("waiting for CUSA08661 v02.11: attempt=%u gpu=%d hooks=%d title=%s version=%s base=0x%llx\n",
+                         attempts, gpu_rc, hook_rc, info.titleid, info.version,
+                         (unsigned long long)info.base_address);
+        sceKernelUsleep(1000000);
     }
-    final_printf("pad=%d overlay_memory=%d hooks=%d (GNM=1 PAD=2 VIDEOOUT=4) animal_hook=%d; player profile actions offline; open chord R1 + Square\n",
-                 pad_rc, gpu_rc, hook_rc, population_rc);
+
+    scePthreadExit(0);
+    return 0;
+}
+
+static void stop_workers_and_hooks(void)
+{
+    __atomic_store_n(&g_hook_worker_run, 0, __ATOMIC_RELEASE);
+    if (g_hook_worker_started) {
+        (void)scePthreadJoin(g_hook_thread, 0);
+        g_hook_worker_started = 0;
+    }
+    cotw_population_hook_remove();
+    cotw_gnm_hook_remove();
+    cotw_overlay_gpu_shutdown();
+    cotw_pad_worker_stop();
+    __atomic_store_n(&g_hooks_ready, 0, __ATOMIC_RELEASE);
+}
+
+int32_t attr_public plugin_load(int32_t argc, const char *argv[])
+{
+    int pad_rc;
+    int thread_rc;
+    (void)argc;
+    (void)argv;
+
+    pad_rc = cotw_pad_worker_start();
+    if (pad_rc != 0) {
+        final_printf("controller worker start failed: %d\n", pad_rc);
+        write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
+                     "COTWMenu plugin entry ran, but controller worker startup failed.\n");
+        return 0;
+    }
+
+    __atomic_store_n(&g_hook_worker_run, 1, __ATOMIC_RELEASE);
+    thread_rc = scePthreadCreate(&g_hook_thread, 0, hook_worker_main, 0,
+                                 "COTWMenuHooks");
+    if (thread_rc != 0) {
+        __atomic_store_n(&g_hook_worker_run, 0, __ATOMIC_RELEASE);
+        cotw_pad_worker_stop();
+        final_printf("hook retry worker start failed: %d\n", thread_rc);
+        write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
+                     "COTWMenu plugin entry ran, but hook worker startup failed.\n");
+        return 0;
+    }
+    g_hook_worker_started = 1;
+    final_printf("plugin entry accepted; waiting for exact game process and retrying hook setup. Open chord R1 + Square.\n");
     write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
-                 (hook_rc >= 0 && (hook_rc & 5) == 5)
-                    ? ((hook_rc & 2) != 0
-                        ? (population_rc == 1
-                            ? "COTWMenu loaded; overlay and experimental reserve hook active. Player actions offline.\n"
-                            : "COTWMenu loaded; overlay active; reserve hook offline. Player actions offline.\n")
-                        : "COTWMenu loaded; overlay active; PAD hook unavailable, inputs may reach game.\n")
-                    : "COTWMenu loaded; required GNM/VideoOut hooks incomplete; no in-game menu is active.\n");
+                 "COTWMenu plugin entry active; waiting for CUSA08661 v02.11 hooks.\n");
     return 0;
 }
 
@@ -71,11 +147,8 @@ int32_t attr_public plugin_unload(int32_t argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
-    cotw_population_hook_remove();
-    cotw_gnm_hook_remove();
-    cotw_overlay_gpu_shutdown();
-    cotw_pad_worker_stop();
-    final_printf("plugin_unload executed; overlay hook and controller observer stopped.\n");
+    stop_workers_and_hooks();
+    final_printf("plugin_unload executed; overlay hooks and controller observer stopped.\n");
     return 0;
 }
 
@@ -92,9 +165,6 @@ int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
 {
     (void)argc;
     (void)args;
-    cotw_population_hook_remove();
-    cotw_gnm_hook_remove();
-    cotw_overlay_gpu_shutdown();
-    cotw_pad_worker_stop();
+    stop_workers_and_hooks();
     return 0;
 }
