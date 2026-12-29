@@ -7,7 +7,10 @@ LLC ?= llc
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
           -isysroot $(OO_PS4_TOOLCHAIN) -isystem $(OO_PS4_TOOLCHAIN)/include \
           -I$(GOLDHEN_SDK)/include -Ibuild -Isrc
-LDFLAGS := -m elf_x86_64 -pie --export-dynamic --script $(OO_PS4_TOOLCHAIN)/link.x \
+# Match the official GoldHEN plugin template linker flags. create-fself builds
+# the PS4 export NID table from the ELF symbol table; --export-dynamic is not
+# part of the supported plugin build and changes the ordinary ELF dynsym.
+LDFLAGS := -m elf_x86_64 -pie --script $(OO_PS4_TOOLCHAIN)/link.x \
            -e _init --eh-frame-hdr -L$(OO_PS4_TOOLCHAIN)/lib \
            -L$(GOLDHEN_SDK) -lSceLibcInternal -lGoldHEN_Hook \
            -lkernel -lSceSysmodule
