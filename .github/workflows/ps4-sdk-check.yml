@@ -95,13 +95,13 @@ jobs:
         run: |
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
-          test -s build/COTWMenu.prx
-          python3 -c "from pathlib import Path; p=Path('build/COTWMenu.prx'); assert p.read_bytes()[:4] == bytes.fromhex('4f153d1d'), 'output is not a final PS4 SELF'"
-          file build/COTWMenu.prx
+          test -s build/COTWMenu.sprx
+          python3 -c "from pathlib import Path; p=Path('build/COTWMenu.sprx'); assert p.read_bytes()[:4] == bytes.fromhex('4f153d1d'), 'output is not a final PS4 SELF'"
+          file build/COTWMenu.sprx
 
       - name: Upload COTWMenu build
         uses: actions/upload-artifact@v4
         with:
-          name: COTWMenu-prx-test
-          path: build/COTWMenu.prx
+          name: COTWMenu-sprx-fullscreen
+          path: build/COTWMenu.sprx
           if-no-files-found: error
