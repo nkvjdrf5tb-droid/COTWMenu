@@ -13,7 +13,7 @@
 #define PM4_CB_REQUIRED_REGS 6u
 #define PM4_MAX_CHAIN_DEPTH 16u
 #define PM4_MAX_IB_DWORDS (256u * 1024u)
-#define PM4_SCAN_BUDGET (1ull * 1024ull * 1024ull)
+#define PM4_SCAN_BUDGET (256ull * 1024ull)
 #define PM4_MAX_DCB_BYTES (1u * 1024u * 1024u)
 #define PM4_NUM_HW_REGS (PM4_CB_COLOR0_DCC_BASE - PM4_CB_COLOR0_BASE + 1u)
 
