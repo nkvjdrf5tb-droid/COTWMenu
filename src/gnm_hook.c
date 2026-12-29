@@ -13,8 +13,10 @@
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
 #define COTW_TARGET_VERSION "02.11"
-/* Verified from the CUSA08661 v02.11 EBOOT SCE JMPREL table
- * (SHA-256 9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2).
+/* Verified from the CUSA08661 v02.11 EBOOT SCE JMPREL table.
+ * These r_offset values are in PT_SCE_RELRO; the old +0x1f4000 values
+ * pointed into the data-segment BSS, not the import slots.
+ * EBOOT SHA-256 9458bfd028032daad7939c024908321e7120359cf9231a0fea2c5a476c997eb2).
  * The NID matches are xbxNatawohc#I#J, YndgXqQVV7c#P#P,
  * and w3BY+tAEiQY#J#K respectively. */
 #define COTW_GNM_SUBMIT_GOT_OFFSET 0x2b36738u
