@@ -35,7 +35,7 @@ static const cotw_menu_entry settings_entries[] = {
     ENTRY_TOGGLE("Menu sounds (local)", 0),
     ENTRY_TOGGLE("Show control hints", 1),
     ENTRY_TOGGLE("Close on pause (local)", 0),
-    ENTRY_INFO("Open: R1 + Square")
+    ENTRY_INFO("Open: R1 + D-pad Right")
 };
 
 static const cotw_menu_entry extras_entries[] = {
