@@ -10,6 +10,7 @@
 #include "overlay_gpu.h"
 #include "overlay_splice.h"
 #include "pad_worker.h"
+#include "elf_imports.h"
 
 #define COTW_TARGET_TITLE_ID "CUSA08661"
 #define COTW_TARGET_VERSION "02.11"
@@ -37,8 +38,14 @@
 typedef int32_t (*gnm_submit_flip_fn)(
     uint32_t, void **, uint32_t *, void **, uint32_t *,
     uint32_t, uint32_t, uint32_t, int64_t);
+typedef int32_t (*gnm_submit_fn)(
+    uint32_t, void **, uint32_t *, void **, uint32_t *);
 
 static uintptr_t *g_slots[COTW_MAX_GNM_IMPORTS];
+static uintptr_t *g_plain_slots[COTW_MAX_GNM_IMPORTS];
+static uintptr_t g_plain_originals[COTW_MAX_GNM_IMPORTS];
+static size_t g_plain_slot_count;
+static gnm_submit_fn g_original_plain_submit;
 static uintptr_t *g_pad_slots[COTW_MAX_GNM_IMPORTS];
 static uintptr_t g_pad_originals[COTW_MAX_GNM_IMPORTS];
 static size_t g_pad_slot_count;
@@ -78,6 +85,11 @@ static int g_hook_installed;
 static volatile uint32_t g_active_calls;
 static cotw_pm4_target g_last_target;
 static int g_has_last_target;
+static cotw_pm4_target g_pending_target;
+static int g_pending_target_valid;
+static volatile uint64_t g_last_plain_scan_us;
+static volatile uint64_t g_diag_plain_calls;
+static volatile uint64_t g_diag_plain_scan_ok;
 
 /* Low-rate runtime evidence for the overlay path. The controller log proves
  * the chord is seen; this file identifies which GPU/flip gate is next failing. */
@@ -94,7 +106,7 @@ static void render_diag_maybe(void)
 {
     uint64_t now = sceKernelGetProcessTime();
     uint64_t last = __atomic_load_n(&g_diag_last_us, __ATOMIC_ACQUIRE);
-    char status[640];
+    char status[768];
     int32_t fd;
     if (now < last || now - last < 2000000u ||
         !__atomic_compare_exchange_n(&g_diag_last_us, &last, now, 0,
@@ -102,9 +114,12 @@ static void render_diag_maybe(void)
         return;
 
     (void)snprintf(status, sizeof(status),
+        "plain_calls=%llu\\nplain_scan_ok=%llu\\n"
         "flip_calls=%llu\\nscan_ok=%llu\\nvideo_match=%llu\\n"
         "flip_tail=%llu\\ngpu_prepare=%llu\\nsplice_ok=%llu\\n"
         "present_ok=%llu\\n",
+        (unsigned long long)__atomic_load_n(&g_diag_plain_calls, __ATOMIC_ACQUIRE),
+        (unsigned long long)__atomic_load_n(&g_diag_plain_scan_ok, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_flip_calls, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_scan_ok, __ATOMIC_ACQUIRE),
         (unsigned long long)__atomic_load_n(&g_diag_video_ok, __ATOMIC_ACQUIRE),
@@ -208,6 +223,54 @@ static int restore_pointer(uintptr_t *slot, uintptr_t replacement)
     return 0;
 }
 
+/* Observe the game's ordinary render submits. Many engines submit scene
+ * rendering separately from the final flip call, so the flip DCB itself can
+ * contain only PrepareFlip and no render-target registers. Keep this observer
+ * read-only and scan at most once per ~12 ms while the menu is open. */
+static int32_t gnm_plain_submit_hook(
+    uint32_t count, void **dcb_addresses, uint32_t *dcb_sizes,
+    void **ccb_addresses, uint32_t *ccb_sizes)
+{
+    gnm_submit_fn original = g_original_plain_submit;
+    __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    __atomic_add_fetch(&g_diag_plain_calls, 1u, __ATOMIC_RELAXED);
+
+    if (original && cotw_pad_worker_menu_visible() &&
+        dcb_addresses && dcb_sizes && count > 0u && count <= 16u &&
+        ((ccb_addresses == 0) == (ccb_sizes == 0))) {
+        uint64_t now = sceKernelGetProcessTime();
+        uint64_t last = __atomic_load_n(&g_last_plain_scan_us, __ATOMIC_ACQUIRE);
+        int pending = 0;
+        if (g_target_mutex_ready) {
+            (void)scePthreadMutexLock(&g_target_mutex);
+            pending = g_pending_target_valid;
+            (void)scePthreadMutexUnlock(&g_target_mutex);
+        }
+        if (!pending && now >= last && now - last >= 12000u &&
+            __atomic_compare_exchange_n(&g_last_plain_scan_us, &last, now, 0,
+                                        __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            cotw_pm4_scan_result scan;
+            if (cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan)) {
+                cotw_pm4_target target = scan.has_last_slot0
+                    ? scan.last_slot0 : scan.largest;
+                if (target.base_address && g_target_mutex_ready) {
+                    (void)scePthreadMutexLock(&g_target_mutex);
+                    g_pending_target = target;
+                    g_pending_target_valid = 1;
+                    (void)scePthreadMutexUnlock(&g_target_mutex);
+                    __atomic_add_fetch(&g_diag_plain_scan_ok, 1u, __ATOMIC_RELAXED);
+                }
+            }
+        }
+    }
+
+    int32_t result = original
+        ? original(count, dcb_addresses, dcb_sizes, ccb_addresses, ccb_sizes)
+        : -1;
+    __atomic_sub_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
+    return result;
+}
+
 static int32_t pad_read_hook(int32_t handle, OrbisPadData *data)
 {
     pad_read_fn original = g_original_pad_read;
@@ -305,7 +368,10 @@ static int32_t gnm_submit_flip_hook(
     __atomic_add_fetch(&g_active_calls, 1u, __ATOMIC_ACQ_REL);
     gnm_submit_flip_fn original = g_original_submit;
     int scan_ok = 0;
+    int have_target = 0;
     int video_ok = 0;
+    cotw_pm4_target target;
+    memset(&target, 0, sizeof(target));
     __atomic_add_fetch(&g_diag_flip_calls, 1u, __ATOMIC_RELAXED);
 
     /* Count each validated gate separately so a missing frame can be traced
@@ -322,18 +388,36 @@ static int32_t gnm_submit_flip_hook(
         scan_ok = cotw_pm4_scan_submit(dcb_addresses, dcb_sizes, count, &scan);
         if (scan_ok)
             __atomic_add_fetch(&g_diag_scan_ok, 1u, __ATOMIC_RELAXED);
-        if (scan_ok && scan.has_last_slot0) {
-            video_ok = video_buffer_matches(&scan.last_slot0, display_index,
-                                            video_handle);
-            if (video_ok)
-                __atomic_add_fetch(&g_diag_video_ok, 1u, __ATOMIC_RELAXED);
+        if (scan_ok) {
+            target = scan.has_last_slot0 ? scan.last_slot0 : scan.largest;
+            have_target = target.base_address != 0;
         }
+    }
+
+    /* If this flip DCB has no scene target, use the most recent read-only
+     * capture from the game's ordinary render submit. Consume it once so a
+     * stale backbuffer is never reused for a later display index. */
+    if (original && !have_target && cotw_pad_worker_menu_visible() &&
+        g_target_mutex_ready) {
+        (void)scePthreadMutexLock(&g_target_mutex);
+        if (g_pending_target_valid) {
+            target = g_pending_target;
+            have_target = 1;
+            g_pending_target_valid = 0;
+        }
+        (void)scePthreadMutexUnlock(&g_target_mutex);
+    }
+
+    if (have_target) {
+        video_ok = video_buffer_matches(&target, display_index, video_handle);
+        if (video_ok)
+            __atomic_add_fetch(&g_diag_video_ok, 1u, __ATOMIC_RELAXED);
     }
 
     /* Only splice when the final DCB contains a validated flip packet.
      * The flip packet is moved after the overlay shader, never submitted
      * ahead of it. The game's DCB bytes themselves remain untouched. */
-    if (original && scan_ok && scan.has_last_slot0 && video_ok) {
+    if (original && have_target && video_ok) {
         uint32_t tail_offset = 0, tail_dwords = 0;
         uint32_t last = count - 1u;
         if ((dcb_sizes[last] & 3u) == 0u &&
@@ -342,7 +426,6 @@ static int32_t gnm_submit_flip_hook(
                                    dcb_sizes[last] / 4u,
                                    &tail_offset, &tail_dwords)) {
             __atomic_add_fetch(&g_diag_tail_ok, 1u, __ATOMIC_RELAXED);
-            cotw_pm4_target target = scan.last_slot0;
             void *overlay_dcb = 0;
             uint32_t overlay_size = 0;
 
@@ -436,6 +519,37 @@ int cotw_gnm_hook_install(void)
                        &gnm_export) < 0 || !gnm_export)
         return -6;
     g_original_submit = (gnm_submit_flip_fn)gnm_export;
+
+    /* Resolve the plain-submit export and discover its import slots from the
+     * version-matched main ELF instead of guessing another hard-coded RVA. */
+    {
+        void *plain_export = 0;
+        uintptr_t *found_slots[COTW_MAX_GNM_IMPORTS] = {0};
+        if (sceKernelDlsym(g_gnm_module, "sceGnmSubmitCommandBuffers",
+                           &plain_export) >= 0 && plain_export) {
+            size_t found = cotw_elf_find_import_slots(
+                (void *)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
+                "sceGnmSubmitCommandBuffers", found_slots,
+                COTW_MAX_GNM_IMPORTS, mapped_readable, 0);
+            for (size_t i = 0; i < found; ++i) {
+                uintptr_t original = 0;
+                if (mapped_readable(found_slots[i], sizeof(uintptr_t), 0) &&
+                    __atomic_load_n(found_slots[i], __ATOMIC_ACQUIRE) ==
+                        (uintptr_t)plain_export &&
+                    patch_pointer(found_slots[i], (uintptr_t)gnm_plain_submit_hook,
+                                  &original) == 0 &&
+                    original == (uintptr_t)plain_export) {
+                    g_plain_slots[g_plain_slot_count] = found_slots[i];
+                    g_plain_originals[g_plain_slot_count] = original;
+                    ++g_plain_slot_count;
+                } else if (original) {
+                    (void)restore_pointer(found_slots[i], original);
+                }
+            }
+            if (g_plain_slot_count)
+                g_original_plain_submit = (gnm_submit_fn)plain_export;
+        }
+    }
 
     if (info.base_address > UINTPTR_MAX - COTW_GNM_SUBMIT_GOT_OFFSET)
         return -2;
@@ -532,6 +646,11 @@ void cotw_gnm_hook_remove(void)
             (uintptr_t)gnm_submit_flip_hook)
             (void)restore_pointer(g_slots[i], g_originals[i]);
     }
+    for (size_t i = 0; i < g_plain_slot_count; ++i) {
+        if (__atomic_load_n(g_plain_slots[i], __ATOMIC_ACQUIRE) ==
+            (uintptr_t)gnm_plain_submit_hook)
+            (void)restore_pointer(g_plain_slots[i], g_plain_originals[i]);
+    }
     for (size_t i = 0; i < g_pad_slot_count; ++i) {
         if (__atomic_load_n(g_pad_slots[i], __ATOMIC_ACQUIRE) ==
             (uintptr_t)pad_read_hook)
@@ -551,9 +670,12 @@ void cotw_gnm_hook_remove(void)
 
     g_hook_installed = 0;
     g_slot_count = 0;
+    g_plain_slot_count = 0;
     g_pad_slot_count = 0;
     g_video_slot_count = 0;
     g_original_submit = 0;
+    g_original_plain_submit = 0;
+    g_pending_target_valid = 0;
     g_original_pad_read = 0;
     g_original_video_register = 0;
     memset(g_video_buffers, 0, sizeof(g_video_buffers));
