@@ -209,9 +209,11 @@ void cotw_pad_worker_process(OrbisPadData *data)
     if (input != COTW_INPUT_NONE)
         (void)cotw_menu_input(&g_pad_menu, input);
     (void)scePthreadMutexUnlock(&g_menu_mutex);
-    /* Consume every gameplay control while the full-screen menu is open.
-     * The open/close chord frame is consumed too, so it never leaks to game. */
-    if (was_visible || input == COTW_INPUT_MENU_TOGGLE) {
+    /* Fail open if the overlay is not actually reaching scanout. This avoids
+     * trapping the player in an invisible menu when the GPU target/flip path
+     * is not rendering. The R1+Square chord frame is still consumed. */
+    if ((was_visible && cotw_overlay_gpu_is_presented_recently()) ||
+        input == COTW_INPUT_MENU_TOGGLE) {
         cotw_pad_neutralize(data);
     }
 }
