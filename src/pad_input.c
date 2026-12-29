@@ -13,10 +13,10 @@ cotw_input cotw_pad_translate(const OrbisPadData *pad,
     pressed = current & ~previous;
     *previous_buttons = current;
 
-    /* The requested open/close chord is R1 + Square. */
-    if ((current & (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE)) ==
-        (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE) &&
-        (pressed & (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_SQUARE))) {
+    /* The requested open/close chord is R1 + D-pad Right. */
+    if ((current & (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_RIGHT)) ==
+        (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_RIGHT) &&
+        (pressed & (ORBIS_PAD_BUTTON_R1 | ORBIS_PAD_BUTTON_RIGHT))) {
         return COTW_INPUT_MENU_TOGGLE;
     }
 
