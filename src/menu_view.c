@@ -18,7 +18,7 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
     (void)snprintf(out_view->title, sizeof(out_view->title), "THE HUNTER");
     out_view->full_screen = 1;
     (void)snprintf(out_view->section, sizeof(out_view->section), "%s", page->title);
-    (void)snprintf(out_view->status, sizeof(out_view->status), "R1 + SQUARE TO CLOSE");
+    (void)snprintf(out_view->status, sizeof(out_view->status), "R1 + SQUARE OPEN / CLOSE");
     out_view->sel = state->selected < page->entry_count ? state->selected : 0;
     out_view->nrows = (int)page->entry_count;
 
@@ -56,9 +56,7 @@ int cotw_menu_build_view(const cotw_menu_state *state, VovMenu *out_view)
         (void)snprintf(out_view->note, sizeof(out_view->note),
                        "MORE GAME HOOKS NOT READY");
     }
-    if (cotw_menu_get_toggle(state, COTW_PAGE_SETTINGS, 1)) {
-        (void)snprintf(out_view->hints, sizeof(out_view->hints),
-                       "UP/DOWN SELECT | LEFT/RIGHT CHANGE");
-    }
+    (void)snprintf(out_view->hints, sizeof(out_view->hints),
+                   "L1/R1 PAGE | UP/DOWN | X TOGGLE | O BACK");
     return 1;
 }
