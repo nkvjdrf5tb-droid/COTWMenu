@@ -9,7 +9,7 @@ PS4 plugin project for **theHunter: Call of the Wild**.
 
 ## Current implementation
 
-The source now contains a full-screen 1920×1072 menu renderer, five navigation pages, local rare-fur and wolf-priority preferences, a GPU-visible frame ring, the OSD8 compute compositor, controller navigation, and a GNM flip hook. The hook scans the game's command buffers, verifies the active color target against the registered VideoOut buffer for the pending flip, then inserts the overlay work before the original flip packet. The menu-opening chord is **R1 + D-pad Right**.
+The source now contains a full-screen 1920×1072 menu renderer, five navigation pages, local rare-fur and wolf-priority preferences, a GPU-visible frame ring, the OSD8 compute compositor, controller navigation, and a GNM flip hook. The hook scans the game's command buffers, verifies the active color target against the registered VideoOut buffer for the pending flip, then inserts the overlay work before the original flip packet. The menu-opening chord is **R1 + Square**.
 
 This implementation has passed host-side regression tests and the remote PS4 SDK build, but it has **not yet been validated on a real PS4**. It is not being presented as a confirmed working in-game menu until the GPU path, scanout match, and input interception are verified on CUSA08661 v02.11.
 
