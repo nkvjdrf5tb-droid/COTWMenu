@@ -521,6 +521,31 @@ int cotw_gnm_hook_install(void)
         return -6;
     g_original_submit = (gnm_submit_flip_fn)gnm_export;
 
+    if (info.base_address > UINTPTR_MAX - COTW_GNM_SUBMIT_GOT_OFFSET)
+        return -2;
+    gnm_slot = (uintptr_t *)(info.base_address + COTW_GNM_SUBMIT_GOT_OFFSET);
+    if (!mapped_readable(gnm_slot, sizeof(*gnm_slot), 0) ||
+        __atomic_load_n(gnm_slot, __ATOMIC_ACQUIRE) != (uintptr_t)gnm_export)
+        return -2;
+
+    if (scePthreadMutexInit(&g_target_mutex, 0, "COTWMenuTarget") != 0)
+        return -3;
+    g_target_mutex_ready = 1;
+
+    if (patch_pointer(gnm_slot, (uintptr_t)gnm_submit_flip_hook,
+                      &gnm_original) != 0 || gnm_original != (uintptr_t)gnm_export) {
+        if (gnm_original) (void)restore_pointer(gnm_slot, gnm_original);
+        g_original_submit = 0;
+        (void)scePthreadMutexDestroy(&g_target_mutex);
+        g_target_mutex_ready = 0;
+        return -4;
+    }
+    g_slots[0] = gnm_slot;
+    g_originals[0] = gnm_original;
+    patched = 1;
+    g_slot_count = patched;
+    g_hook_installed = 1;
+
     /* Resolve the plain-submit export and discover its import slots from the
      * version-matched main ELF instead of guessing another hard-coded RVA. */
     {
@@ -551,31 +576,6 @@ int cotw_gnm_hook_install(void)
                 g_original_plain_submit = (gnm_submit_fn)plain_export;
         }
     }
-
-    if (info.base_address > UINTPTR_MAX - COTW_GNM_SUBMIT_GOT_OFFSET)
-        return -2;
-    gnm_slot = (uintptr_t *)(info.base_address + COTW_GNM_SUBMIT_GOT_OFFSET);
-    if (!mapped_readable(gnm_slot, sizeof(*gnm_slot), 0) ||
-        __atomic_load_n(gnm_slot, __ATOMIC_ACQUIRE) != (uintptr_t)gnm_export)
-        return -2;
-
-    if (scePthreadMutexInit(&g_target_mutex, 0, "COTWMenuTarget") != 0)
-        return -3;
-    g_target_mutex_ready = 1;
-
-    if (patch_pointer(gnm_slot, (uintptr_t)gnm_submit_flip_hook,
-                      &gnm_original) != 0 || gnm_original != (uintptr_t)gnm_export) {
-        if (gnm_original) (void)restore_pointer(gnm_slot, gnm_original);
-        g_original_submit = 0;
-        (void)scePthreadMutexDestroy(&g_target_mutex);
-        g_target_mutex_ready = 0;
-        return -4;
-    }
-    g_slots[0] = gnm_slot;
-    g_originals[0] = gnm_original;
-    patched = 1;
-    g_slot_count = patched;
-    g_hook_installed = 1;
 
     /* If the main executable imports scePadReadState directly, intercept it
      * so menu navigation can consume its controls before the game sees them. */
