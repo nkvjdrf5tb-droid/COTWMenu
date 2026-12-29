@@ -49,7 +49,7 @@ static int send_loaded_notification(void)
     (void)snprintf(request.iconUri, sizeof(request.iconUri),
                    "cxml://psnotification/tex_icon_system");
     (void)snprintf(request.message, sizeof(request.message),
-                   "COTWMenu Loaded Successfully");
+                   "COTWMenu plugin entry reached");
 
     rc = sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
     final_printf("loaded notification result: %d\\n", rc);
@@ -96,7 +96,6 @@ static void *hook_worker_main(void *arg)
                              hook_rc, population_rc, attempts);
                 write_marker("/data/GoldHEN/COTWMenu_loaded.txt",
                              "COTWMenu active; GNM, VideoOut, and PAD hooks ready.\n");
-                (void)send_loaded_notification();
                 break;
             }
 
@@ -138,6 +137,9 @@ int32_t attr_public plugin_load(int32_t argc, const char *argv[])
     int thread_rc;
     (void)argc;
     (void)argv;
+
+    /* Confirm GoldHEN reached plugin_load independently of game-hook success. */
+    (void)send_loaded_notification();
 
     pad_rc = cotw_pad_worker_start();
     if (pad_rc != 0) {
