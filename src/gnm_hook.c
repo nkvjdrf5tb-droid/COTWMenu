@@ -114,10 +114,8 @@ static int patch_pointer(uintptr_t *slot, uintptr_t replacement,
     void *region_end = 0;
     int32_t old_protection = 0;
     int32_t writable_protection;
-    long page_size = sysconf(_SC_PAGESIZE);
-    uintptr_t page;
 
-    if (!slot || !original || page_size <= 0 ||
+    if (!slot || !original ||
         ((uintptr_t)slot & (sizeof(uintptr_t) - 1u)))
         return -1;
     if (sceKernelQueryMemoryProtection(slot, &region_start, &region_end,
@@ -127,19 +125,19 @@ static int patch_pointer(uintptr_t *slot, uintptr_t replacement,
         (uintptr_t)region_end < (uintptr_t)slot + sizeof(uintptr_t))
         return -3;
 
-    page = (uintptr_t)slot & ~((uintptr_t)page_size - 1u);
     writable_protection = old_protection | COTW_KERNEL_PROT_WRITE;
+    /* The PS4 kernel rounds this address/length to its VM page boundaries.
+     * Pass the exact GOT slot range, matching the working GoldHEN plugin
+     * convention, rather than guessing a page size via libc sysconf. */
     if (writable_protection != old_protection &&
-        sceKernelMprotect((void *)page, (size_t)page_size,
-                          writable_protection) != 0)
+        sceKernelMprotect(slot, sizeof(*slot), writable_protection) < 0)
         return -4;
 
     *original = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
     __atomic_store_n(slot, replacement, __ATOMIC_RELEASE);
 
     if (writable_protection != old_protection)
-        (void)sceKernelMprotect((void *)page, (size_t)page_size,
-                                old_protection);
+        (void)sceKernelMprotect(slot, sizeof(*slot), old_protection);
     return 0;
 }
 
@@ -149,10 +147,8 @@ static int restore_pointer(uintptr_t *slot, uintptr_t replacement)
     void *region_end = 0;
     int32_t old_protection = 0;
     int32_t writable_protection;
-    long page_size = sysconf(_SC_PAGESIZE);
-    uintptr_t page;
 
-    if (!slot || page_size <= 0 ||
+    if (!slot ||
         sceKernelQueryMemoryProtection(slot, &region_start, &region_end,
                                        &old_protection) != 0)
         return -1;
@@ -160,18 +156,15 @@ static int restore_pointer(uintptr_t *slot, uintptr_t replacement)
         (uintptr_t)region_end < (uintptr_t)slot + sizeof(uintptr_t))
         return -2;
 
-    page = (uintptr_t)slot & ~((uintptr_t)page_size - 1u);
     writable_protection = old_protection | COTW_KERNEL_PROT_WRITE;
     if (writable_protection != old_protection &&
-        sceKernelMprotect((void *)page, (size_t)page_size,
-                          writable_protection) != 0)
+        sceKernelMprotect(slot, sizeof(*slot), writable_protection) < 0)
         return -3;
 
     __atomic_store_n(slot, replacement, __ATOMIC_RELEASE);
 
     if (writable_protection != old_protection)
-        (void)sceKernelMprotect((void *)page, (size_t)page_size,
-                                old_protection);
+        (void)sceKernelMprotect(slot, sizeof(*slot), old_protection);
     return 0;
 }
 
