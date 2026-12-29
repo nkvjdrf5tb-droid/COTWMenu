@@ -216,3 +216,25 @@ int cotw_overlay_append_completion_marker(uint32_t *dcb, uint32_t *size,
     *size += packet_bytes;
     return 1;
 }
+
+int cotw_overlay_append_completion_before_tail(
+    uint32_t *dcb, uint32_t *size, uint32_t capacity_bytes,
+    volatile uint64_t *marker, const void *tail, uint32_t tail_bytes)
+{
+    const uint32_t completion_bytes = 6u * sizeof(uint32_t);
+    if (!dcb || !size || !marker || !tail || !tail_bytes ||
+        (tail_bytes & 3u) || (*size & 3u) ||
+        *size > capacity_bytes ||
+        completion_bytes > capacity_bytes - *size ||
+        tail_bytes > capacity_bytes - *size - completion_bytes)
+        return 0;
+
+    /* The EOP retires the compositor work. PrepareFlip must then be the final
+     * 64 dwords, because the GNM driver searches only at that exact location. */
+    if (!cotw_overlay_append_completion_marker(
+            dcb, size, capacity_bytes, marker))
+        return 0;
+    memcpy((uint8_t *)dcb + *size, tail, tail_bytes);
+    *size += tail_bytes;
+    return 1;
+}
