@@ -18,3 +18,13 @@ Opt-in rare-fur and experimental one-Great-One-male-wolf-per-reserve actions are
 ## Build
 
 GitHub Actions builds the GoldHEN PRX using the OpenOrbis PS4 toolchain and GoldHEN Plugin SDK. The CI artifact is named `COTWMenu.sprx` to match the GoldHEN `plugins.ini` entry. It is a development build, not a hardware-validated release.
+
+## EBOOT offset verification
+
+The GNM, PAD, and VideoOut import slots are verified against the decrypted CUSA08661 v02.11 EBOOT. To repeat the check with that exact EBOOT file:
+
+```sh
+python3 tools/verify_eboot_offsets.py /path/to/decrypted/eboot.bin
+```
+
+The verifier checks the EBOOT SHA-256, resolves the three SCE import NIDs through the JMPREL table, and confirms the relocation offsets used by the plugin. A different EBOOT hash is rejected so offsets are not silently reused across game updates.
