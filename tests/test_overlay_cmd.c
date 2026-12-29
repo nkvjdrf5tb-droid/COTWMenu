@@ -84,10 +84,13 @@ int main(void)
         assert(cotw_overlay_append_completion_before_tail(
             ordered_dcb, &ordered_size, sizeof(ordered_dcb),
             &ordered_marker, flip_tail, sizeof(flip_tail)) == 1);
-        assert(ordered_size == (63u + 6u + 64u) * sizeof(uint32_t));
-        assert(ordered_dcb[63] == 0xC0044700u); /* EOP first */
-        assert(ordered_dcb[69] == 0xC03E1000u); /* PrepareFlip begins */
-        assert(ordered_dcb[70] == 0x68750777u);
+        assert(ordered_size == (63u + 3u + 6u + 64u) * sizeof(uint32_t));
+        assert((ordered_size & 31u) == 0u);
+        assert(ordered_dcb[63] == 0x80000000u); /* alignment NOPs */
+        assert(ordered_dcb[65] == 0x80000000u);
+        assert(ordered_dcb[66] == 0xC0044700u); /* EOP before flip */
+        assert(ordered_dcb[72] == 0xC03E1000u); /* PrepareFlip begins */
+        assert(ordered_dcb[73] == 0x68750777u);
         assert(ordered_dcb[ordered_size / 4u - 1u] == 0xA5A5A5A5u);
         assert(ordered_dcb[ordered_size / 4u - 64u] == 0xC03E1000u);
     }
