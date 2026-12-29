@@ -553,6 +553,9 @@ int cotw_gnm_hook_install(void)
         uintptr_t *found_slots[COTW_MAX_GNM_IMPORTS] = {0};
         if (sceKernelDlsym(g_gnm_module, "sceGnmSubmitCommandBuffers",
                            &plain_export) >= 0 && plain_export) {
+            /* Publish the direct system export before patching any import slot:
+             * a game thread may enter the observer immediately after a store. */
+            g_original_plain_submit = (gnm_submit_fn)plain_export;
             size_t found = cotw_elf_find_import_slots(
                 (void *)info.base_address, COTW_MAIN_IMAGE_SCAN_LIMIT,
                 "sceGnmSubmitCommandBuffers", found_slots,
@@ -572,8 +575,6 @@ int cotw_gnm_hook_install(void)
                     (void)restore_pointer(found_slots[i], original);
                 }
             }
-            if (g_plain_slot_count)
-                g_original_plain_submit = (gnm_submit_fn)plain_export;
         }
     }
 
