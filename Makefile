@@ -16,7 +16,7 @@ LDFLAGS := -m elf_x86_64 -pie --script $(OO_PS4_TOOLCHAIN)/link.x \
            -lkernel -lSceSysmodule
 
 .PHONY: all clean
-all: build/COTWMenu.sprx
+all: build/COTWMenu.prx
 
 build:
 	mkdir -p build
@@ -78,8 +78,8 @@ build/COTWMenu.elf: build/main.o build/fur_seed.o build/fur_tables.o build/popul
 build/COTWMenu.oelf: build/COTWMenu.elf
 	$(OO_PS4_TOOLCHAIN)/bin/linux/create-fself -in=$< -out=$@ --lib=COTWMenu.prx --paid 0x3800000000000011
 
-build/COTWMenu.sprx: build/COTWMenu.oelf
-	cp $< $@
+build/COTWMenu.prx: build/COTWMenu.oelf
+	test -s $@
 
 clean:
 	rm -rf build
