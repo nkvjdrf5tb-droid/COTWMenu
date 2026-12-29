@@ -2,13 +2,25 @@ name: COTWMenu PS4 build
 
 on:
   push:
+    branches: [main, menu-foundation, fix/prx-output-self, fix/fullscreen-self-output, fix/menu-open-r1-dpad-right]
+    paths:
+      - '.github/workflows/**'
+      - 'README.md'
+      - 'docs/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'Makefile'
+      - 'tools/**'
+  pull_request:
     branches: [main]
     paths:
       - '.github/workflows/**'
       - 'README.md'
       - 'docs/**'
       - 'src/**'
+      - 'tests/**'
       - 'Makefile'
+      - 'tools/**'
   workflow_dispatch:
 
 jobs:
@@ -23,12 +35,44 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld llvm make
 
+      - name: Build OSD8 compute shader
+        run: |
+          mkdir -p build
+          python3 tools/build_shader.py "$(command -v llc)" src/shaders build/osd8_shader.h
+
       - name: Download OpenOrbis toolchain
         run: |
           curl -fL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz -o /tmp/openorbis-toolchain.tar.gz
           mkdir -p "$GITHUB_WORKSPACE/toolchain"
           tar -xzf /tmp/openorbis-toolchain.tar.gz -C "$GITHUB_WORKSPACE/toolchain"
           echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/toolchain/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+
+      - name: Test menu and data components (host)
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c tests/test_menu_model.c -o /tmp/test_menu_model
+          /tmp/test_menu_model
+          cc -std=c11 -Wall -Wextra -Werror -I"$OO_PS4_TOOLCHAIN/include" -Isrc src/menu_model.c src/pad_input.c tests/test_pad_input.c -o /tmp/test_pad_input
+          /tmp/test_pad_input
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c tests/test_fur_seed.c -o /tmp/test_fur_seed
+          /tmp/test_fur_seed
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c tests/test_fur_tables.c -o /tmp/test_fur_tables
+          /tmp/test_fur_tables
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/fur_seed.c src/fur_tables.c src/population_data.c tests/test_population_data.c -o /tmp/test_population_data
+          /tmp/test_population_data
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/profile_data.c tests/test_profile_data.c -o /tmp/test_profile_data
+          /tmp/test_profile_data
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/pm4_scan.c tests/test_pm4_scan.c -o /tmp/test_pm4_scan
+          /tmp/test_pm4_scan
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/elf_imports.c tests/test_elf_imports.c -o /tmp/test_elf_imports
+          /tmp/test_elf_imports
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/vov.c tests/test_vov.c -o /tmp/test_vov
+          /tmp/test_vov
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/menu_model.c src/menu_view.c src/vov.c tests/test_menu_view.c -o /tmp/test_menu_view
+          /tmp/test_menu_view
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/overlay_cmd.c tests/test_overlay_cmd.c -o /tmp/test_overlay_cmd
+          /tmp/test_overlay_cmd
+          cc -std=c11 -Wall -Wextra -Werror -Isrc src/overlay_splice.c tests/test_overlay_splice.c -o /tmp/test_overlay_splice
+          /tmp/test_overlay_splice
 
       - name: Fetch GoldHEN Plugin SDK
         run: git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$RUNNER_TEMP/GoldHEN_Plugins_SDK"
@@ -41,16 +85,112 @@ jobs:
           test -s build/crtprx.o
           test -s libGoldHEN_Hook.a
 
-      - name: Build COTWMenu SPRX with repository Makefile
+      - name: Build and validate COTWMenu GoldHEN PRX
         run: |
           make clean
           make OO_PS4_TOOLCHAIN="$OO_PS4_TOOLCHAIN" GOLDHEN_SDK="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
-          test -s build/COTWMenu.sprx
-          file build/COTWMenu.sprx
+          test -s build/COTWMenu.elf
+          test -s build/COTWMenu.oelf
+          test -s build/COTWMenu.prx
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64
+          import hashlib
+          import struct
 
-      - name: Upload COTWMenu build
+          p = Path("build/COTWMenu.oelf")
+          b = p.read_bytes()
+          elf = Path("build/COTWMenu.elf").read_bytes()
+          prx = Path("build/COTWMenu.prx").read_bytes()
+          assert prx[:4] == bytes.fromhex("4f153d1d"), "final PRX is not a PS4 SELF"
+          assert b[:4] == bytes.fromhex("7f454c46"), "create-fself OELF is not ELF-based"
+          assert len(b) > len(elf), "OELF is missing the create-fself wrapper"
+          assert b != elf, "OELF is raw ELF; GoldHEN requires create-fself output"
+
+          # Parse the PS4 program headers and its SCE dynamic-link metadata.
+          phoff = struct.unpack_from("<Q", b, 32)[0]
+          phentsize, phnum = struct.unpack_from("<HH", b, 54)
+          dynamic = None
+          dynlib = None
+          module_param = None
+          for i in range(phnum):
+              ph = struct.unpack_from("<IIQQQQQQ", b, phoff + i * phentsize)
+              p_type, p_offset, p_filesz = ph[0], ph[2], ph[5]
+              if p_type == 2:
+                  dynamic = b[p_offset:p_offset + p_filesz]
+              elif p_type == 0x61000000:
+                  dynlib = b[p_offset:p_offset + p_filesz]
+              elif p_type == 0x61000002:
+                  module_param = b[p_offset:p_offset + p_filesz]
+          assert dynamic is not None and dynlib is not None, "missing PT_DYNAMIC or PT_SCE_DYNLIBDATA"
+          assert module_param is not None and len(module_param) == 0x18, "invalid PS4 module parameter segment"
+          assert struct.unpack_from("<Q", module_param, 0)[0] == 0x18, "invalid module parameter size"
+          assert struct.unpack_from("<Q", module_param, 8)[0] == 0x13C13F4BF, "invalid module parameter magic"
+
+          tags = {}
+          needed = []
+          for off in range(0, len(dynamic), 16):
+              tag, value = struct.unpack_from("<QQ", dynamic, off)
+              if tag == 0:
+                  break
+              tags.setdefault(tag, []).append(value)
+              if tag == 1:
+                  needed.append(value)
+
+          # DT_SCE_STRTAB and DT_NEEDED offsets refer to the PT_SCE_DYNLIBDATA
+          # string table, not the ordinary ELF .dynstr section.
+          strtab = tags[0x61000035][0]
+          def cstring(offset):
+              end = dynlib.find(bytes([0]), offset)
+              assert end >= 0, f"unterminated SCE string at {offset:#x}"
+              return dynlib[offset:end].decode("ascii")
+
+          needed_names = [cstring(strtab + value) for value in needed]
+          assert {"libkernel.prx", "libSceLibcInternal.prx", "libSceSysmodule.prx"}.issubset(set(needed_names)), f"unexpected PS4 dependencies: {needed_names}"
+          assert len(tags.get(0x61000015, [])) == len(needed), "DT_SCE_IMPORT_LIB count does not match DT_NEEDED"
+          assert len(tags.get(0x61000019, [])) == len(needed), "DT_SCE_IMPORT_LIB_ATTR count does not match DT_NEEDED"
+          assert 0x61000013 in tags and 0x6100000D in tags, "missing SCE export library/module metadata"
+
+          # GoldHEN resolves these callbacks through the PS4 export NID table.
+          # Verify the NIDs and their actual symbol-table entries rather than
+          # relying on Linux readelf's ordinary .dynsym interpretation.
+          symtab = tags[0x61000039][0]
+          symsz = tags[0x6100003F][0]
+          assert symsz % 0x18 == 0, "invalid SCE symbol table size"
+          symbol_count = symsz // 0x18
+          hashoff = tags[0x61000025][0]
+          hashsz = tags[0x6100003D][0]
+          nbucket, nchain = struct.unpack_from("<II", dynlib, hashoff)
+          assert nchain == symbol_count, "SCE hash/symbol table count mismatch"
+          assert hashsz == 8 + 4 * (nbucket + nchain), "SCE hash table size mismatch"
+
+          suffix = bytes.fromhex("518D64A635DED8C1E6B039B1C3E55230")
+          expected_exports = ("plugin_load", "plugin_unload", "g_pluginName")
+          found = set()
+          for i in range(symbol_count):
+              name_off, info, other, shndx, value, size = struct.unpack_from("<IBBHQQ", dynlib, symtab + i * 0x18)
+              if shndx == 0 or value == 0 or (info >> 4) not in (1, 2):
+                  continue
+              end = dynlib.find(bytes([0]), strtab + name_off)
+              assert end >= 0, "unterminated export NID"
+              nid = dynlib[strtab + name_off:end].decode("ascii")
+              for symbol in expected_exports:
+                  digest = hashlib.sha1(symbol.encode("ascii") + suffix).digest()[:8]
+                  encoded = base64.b64encode(digest[::-1]).decode("ascii").rstrip("=").replace("/", "-")
+                  if nid == encoded + "#A#A":
+                      found.add(symbol)
+          assert found == set(expected_exports), f"missing GoldHEN callbacks in SCE exports: {set(expected_exports) - found}"
+
+          source = Path("src/gnm_hook.c").read_text()
+          expected = ("0x2b36738u", "0x2b35368u", "0x2b35f60u")
+          assert all(value in source for value in expected), "verified v02.11 SCE r_offset RVAs missing"
+          stale = ("0x2c5a738u", "0x2c59368u", "0x2c59f60u")
+          assert not any(value in source for value in stale), "SCE r_offset RVAs were incorrectly translated through PT_LOAD"
+          PY
+
+      - name: Upload COTWMenu full-screen PRX
         uses: actions/upload-artifact@v4
         with:
-          name: COTWMenu-sprx-test
-          path: build/COTWMenu.sprx
+          name: COTWMenu-prx-fullscreen
+          path: build/COTWMenu.prx
           if-no-files-found: error
