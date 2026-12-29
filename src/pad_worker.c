@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <orbis/libkernel.h>
 #include <orbis/Pad.h>
@@ -26,6 +27,23 @@ static int g_menu_mutex_ready;
 static volatile int g_pad_hook_active;
 static cotw_menu_state g_pad_menu;
 static uint32_t g_previous_buttons;
+
+/* One-shot evidence that the physical open chord reached either input path. */
+static void write_input_marker(const char *source, uint32_t buttons, int visible)
+{
+    char message[192];
+    int n = snprintf(message, sizeof(message),
+        "source=%s\\nbuttons=0x%08x\\nmenu_visible=%d\\npad_got_hook=%d\\n",
+        source, buttons, visible,
+        __atomic_load_n(&g_pad_hook_active, __ATOMIC_ACQUIRE));
+    int32_t fd = sceKernelOpen("/data/GoldHEN/COTWMenu_input.txt",
+                               0x200 | 0x001 | 0x400, 0777);
+    if (fd >= 0) {
+        if (n > 0) (void)sceKernelWrite(fd, message,
+            (size_t)(n < (int)sizeof(message) ? n : (int)sizeof(message)));
+        sceKernelClose(fd);
+    }
+}
 
 static int resolve_pad_api(void)
 {
@@ -136,7 +154,10 @@ static void *pad_worker_main(void *arg)
                                            g_pad_menu.visible);
                 if (input != COTW_INPUT_NONE)
                     (void)cotw_menu_input(&g_pad_menu, input);
+                int menu_visible = g_pad_menu.visible;
                 (void)scePthreadMutexUnlock(&g_menu_mutex);
+                if (input == COTW_INPUT_MENU_TOGGLE)
+                    write_input_marker("worker_poll", data.buttons, menu_visible);
             } else if (++read_failures > 375) {
                 pad_handle = -1;
                 read_failures = 0;
@@ -209,7 +230,10 @@ void cotw_pad_worker_process(OrbisPadData *data)
                                g_pad_menu.visible);
     if (input != COTW_INPUT_NONE)
         (void)cotw_menu_input(&g_pad_menu, input);
+    int menu_visible = g_pad_menu.visible;
     (void)scePthreadMutexUnlock(&g_menu_mutex);
+    if (input == COTW_INPUT_MENU_TOGGLE)
+        write_input_marker("game_pad_hook", data->buttons, menu_visible);
     /* Fail open if the overlay is not actually reaching scanout. This avoids
      * trapping the player in an invisible menu when the GPU target/flip path
      * is not rendering. The R1+Square chord frame is still consumed. */
